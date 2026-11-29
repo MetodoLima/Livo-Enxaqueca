@@ -21,7 +21,7 @@ export interface SintomasAssociados {
 
 export interface MigraineStructured {
   intensidade_dor: number | null;
-  localizacao: 'frontal' | 'temporal' | 'occipital' | 'difusa' | null;
+  localizacao: 'frontal' | 'temporal' | 'occipital' | 'difusa' | 'atras_olhos' | null;
   lado: 'esquerdo' | 'direito' | 'bilateral' | null;
   qualidade_dor: string[];
   sintomas_associados: SintomasAssociados;

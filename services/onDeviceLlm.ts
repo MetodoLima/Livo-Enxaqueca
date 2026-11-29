@@ -1,18 +1,29 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { createDownloadResumable } from 'expo-file-system/legacy';
 import { initLlama, type LlamaContext } from 'llama.rn';
+import { NativeModules } from 'react-native';
+import { MEDICATIONS } from '@/types/crisis';
 import type { MigraineStructured } from './api';
 
-// Quantização Q4_K_M do Gemma 3 1B instruct (~770MB), publicada por bartowski.
-// Trocado do Gemma 2 2B para testar se um modelo menor reduz a latência de extração
-// no aparelho. Mesma família (Gemma) do modelo anterior — chat template e tokens
-// especiais (<end_of_turn>, <eos>) continuam os mesmos, sem precisar mudar o prompt.
+// Configuração anterior: Gemma 3 1B Instruct Q4_K_M (~770MB).
+// const MODEL_URL =
+//   'https://huggingface.co/bartowski/google_gemma-3-1b-it-GGUF/resolve/main/google_gemma-3-1b-it-Q4_K_M.gguf';
+// const MODEL_FILENAME = 'google_gemma-3-1b-it-Q4_K_M.gguf';
+
+// Configuração anterior: LFM3 1.7B Q4_K_M (~1,1GB), publicado pela Liquid AI.
+// const MODEL_URL =
+//   'https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/resolve/main/LFM3-1.7B-Q4_K_M.gguf';
+// const MODEL_FILENAME = 'LFM3-1.7B-Q4_K_M.gguf';
+
+// Modelo ativo para teste: Spark-X2.6 1.7B Q4_K_M (~1,09GB).
 const MODEL_URL =
-  'https://huggingface.co/bartowski/google_gemma-3-1b-it-GGUF/resolve/main/google_gemma-3-1b-it-Q4_K_M.gguf';
-const MODEL_FILENAME = 'google_gemma-3-1b-it-Q4_K_M.gguf';
+  'https://huggingface.co/bartowski/Spark-X2.6-1.7B-GGUF/resolve/main/Spark-X2.6-1.7B-Q4_K_M.gguf';
+const MODEL_FILENAME: string = 'Spark-X2.6-1.7B-Q4_K_M.gguf';
 
 const modelsDir = new Directory(Paths.document, 'models');
 const modelFile = new File(modelsDir, MODEL_FILENAME);
+const { DiagnosticFile } = NativeModules;
+const FORM_MEDICATION_IDS = MEDICATIONS.map(({ id }) => id).join('", "');
 
 let context: LlamaContext | null = null;
 
@@ -54,7 +65,9 @@ export async function unloadModel(): Promise<void> {
   context = null;
 }
 
-const STOP_WORDS = ['<end_of_turn>', '<eos>'];
+// Tokens de parada usados pelo Gemma. O LFM3 encerra pela marca de fim registrada
+// no próprio GGUF, portanto esta configuração fica desativada enquanto ele estiver ativo.
+// const STOP_WORDS = ['<end_of_turn>', '<eos>'];
 
 // Modelos pequenos (1B) seguem instrução implícita muito pior que modelos maiores —
 // por isso o prompt é explícito sobre a política de extração (não deduzir o que não
@@ -73,7 +86,25 @@ Responda APENAS com um JSON válido, sem nenhum texto antes ou depois, no format
 Exemplo — relato: "Tive uma crise com bastante náusea."
 Resposta: {"intensidade_dor": null, "localizacao": null, "lado": null, "qualidade_dor": [], "sintomas_associados": {"nausea": true, "vomito": false, "fotofobia": false, "fonofobia": false, "aura": false, "tontura": false, "outros": []}, "inicio_estimado": null, "medicamentos_tomados": [], "fatores_desencadeantes": [], "nivel_incapacidade": null, "resumo": "Crise com náusea."}`;
 
-const ENUM_LOCALIZACAO = ['frontal', 'temporal', 'occipital', 'difusa'] as const;
+const SYSTEM_PROMPT_V2 = `Extraia do relato os dados de uma crise de enxaqueca. Responda somente com um JSON válido, sem explicações.
+
+- intensidade_dor: número de 0 a 10 dito pelo usuário ou correspondente à escala da interface: 0=sem dor/nenhuma dor; 2=leve/consigo ignorar; 4=incômoda/dificulta a concentração; 6=forte/difícil de ignorar; 8=muito intensa/quase incapacitante; 10=insuportável/pior dor possível. Se não houver intensidade, use null.
+- localizacao: use "frontal" para testa ou frente da cabeça; "temporal" para têmporas; "occipital" para nuca ou parte posterior; "difusa" para toda a cabeça; "atras_olhos" para atrás dos olhos. Se não houver localização, use null.
+- lado: use "esquerdo", "direito" ou "bilateral" conforme o relato. Se não houver lado, use null.
+- qualidade_dor: registre somente uma descrição explícita de como é a dor (por exemplo, pulsante, pressão, pontada ou latejante). Intensidade, localização e lado não são qualidades da dor. Se o relato não descrever como é a dor, use obrigatoriamente [].
+- sintomas_associados: cada campo é independente e mais de um pode ser true. Use true em nausea, vomito, fotofobia, fonofobia e tontura somente quando o respectivo sintoma for citado; caso contrário, false. Aura significa alteração visual transitória citada explicitamente, como flashes, pontos luminosos, linhas ou perda de parte da visão. Dor atrás dos olhos é localização e não é aura. Use aura=false se nenhuma alteração visual for relatada. Liste em outros somente sintomas adicionais citados; caso contrário use [].
+Não use conhecimento médico para deduzir sintomas associados.
+Exemplo — relato: "A dor estava forte e eu vomitei." Sintomas associados: {"nausea": false, "vomito": true, "fotofobia": false, "fonofobia": false, "aura": false, "tontura": false, "outros": []}
+- inicio_estimado: use "<1h", "1-4h" ou ">4h" apenas quando o tempo relatado permitir a classificação. Caso contrário use null.
+- medicamentos_tomados: compare primeiro cada medicamento citado com as opções da interface: "${FORM_MEDICATION_IDS}"; para correspondências, use exatamente esses identificadores. Se outro medicamento for citado, use o nome informado. Se o usuário disser que não tomou medicamento, use ["nenhum"]. Se não houver informação sobre medicamentos, use []. Mais de um medicamento pode aparecer na lista.
+- fatores_desencadeantes: liste somente fatores que o usuário relacionou explicitamente ao início ou à piora da crise. Se nenhum for citado, use [].
+- nivel_incapacidade: use "leve" se o usuário disser que mantém as atividades, "moderado" se relatar dificuldade e "severo" se disser que precisou parar ou ficou impedido. Se o impacto funcional não for citado, use null; não deduza este campo pela intensidade.
+- resumo: escreva uma frase curta contendo somente os dados extraídos. Se o relato não tiver dado aproveitável, use null.
+
+Formato obrigatório:
+{"intensidade_dor": null, "localizacao": null, "lado": null, "qualidade_dor": [], "sintomas_associados": {"nausea": false, "vomito": false, "fotofobia": false, "fonofobia": false, "aura": false, "tontura": false, "outros": []}, "inicio_estimado": null, "medicamentos_tomados": [], "fatores_desencadeantes": [], "nivel_incapacidade": null, "resumo": null}`;
+
+const ENUM_LOCALIZACAO = ['frontal', 'temporal', 'occipital', 'difusa', 'atras_olhos'] as const;
 const ENUM_LADO = ['esquerdo', 'direito', 'bilateral'] as const;
 const ENUM_INICIO = ['<1h', '1-4h', '>4h'] as const;
 const ENUM_NIVEL = ['leve', 'moderado', 'severo'] as const;
@@ -167,18 +198,68 @@ function fallbackStructured(): MigraineStructured {
   };
 }
 
-// Mesma estratégia de 3 tentativas do backend (livo-ai/backend/main.py):
-// o modelo às vezes cerca o JSON com texto solto ou blocos de markdown.
-function parseStructuredJson(raw: string): MigraineStructured {
-  const attempts = [
-    () => JSON.parse(raw),
-    () => JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)),
-    () => JSON.parse(raw.replace(/```json|```/g, '').trim()),
-  ];
+function extractBalancedJsonObject(raw: string): string | null {
+  const start = raw.indexOf('{');
+  if (start < 0) return null;
 
-  for (const attempt of attempts) {
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+
+  for (let i = start; i < raw.length; i += 1) {
+    const char = raw[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+
+    if (char === '"') inString = true;
+    else if (char === '{') depth += 1;
+    else if (char === '}' && --depth === 0) return raw.slice(start, i + 1);
+  }
+
+  return null;
+}
+
+function removeTrailingCommas(raw: string): string {
+  let result = '';
+  let inString = false;
+  let escaped = false;
+
+  for (let i = 0; i < raw.length; i += 1) {
+    const char = raw[i];
+    if (inString) {
+      result += char;
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+
+    if (char === '"') inString = true;
+    if (char === ',') {
+      let next = i + 1;
+      while (/\s/.test(raw[next] ?? '')) next += 1;
+      if (raw[next] === '}' || raw[next] === ']') continue;
+    }
+    result += char;
+  }
+
+  return result;
+}
+
+function parseStructuredJson(raw: string): MigraineStructured {
+  const withoutFences = raw.replace(/```json|```/gi, '').trim();
+  const balanced = extractBalancedJsonObject(withoutFences);
+  const candidates = [raw.trim(), withoutFences, balanced, balanced && removeTrailingCommas(balanced)]
+    .filter((value): value is string => !!value)
+    .filter((value, index, values) => values.indexOf(value) === index);
+
+  for (const candidate of candidates) {
     try {
-      return sanitizeStructured(attempt());
+      return sanitizeStructured(JSON.parse(candidate));
     } catch {
       // tenta a próxima estratégia
     }
@@ -187,20 +268,41 @@ function parseStructuredJson(raw: string): MigraineStructured {
   return fallbackStructured();
 }
 
-export async function extractStructuredFromText(transcript: string): Promise<MigraineStructured> {
+export async function extractStructuredFromText(
+  transcript: string,
+  saveWhisperTranscript = false,
+): Promise<MigraineStructured> {
   if (!context) {
     throw new Error('Modelo on-device não carregado. Chame loadModel() primeiro.');
   }
 
+  const isTucano2b4 = MODEL_FILENAME === 'tucano-2b4-instruct-q4_k_m.gguf';
   const result = await context.completion({
-    messages: [
-      { role: 'system', content: SYSTEM_PROMPT },
-      { role: 'user', content: transcript },
-    ],
+    ...(isTucano2b4
+      ? { prompt: `<instruction>${SYSTEM_PROMPT_V2}\n\nRelato: ${transcript}</instruction>` }
+      : {
+          messages: [
+            { role: 'system' as const, content: SYSTEM_PROMPT_V2 },
+            { role: 'user' as const, content: transcript },
+          ],
+        }),
     n_predict: 512,
-    temperature: 0.1,
-    stop: STOP_WORDS,
+    ...(MODEL_FILENAME.startsWith('Spark-X2.6-1.7B-') ? { enable_thinking: false } : {}),
+    temperature: 0,
+    top_k: 50,
+    penalty_repeat: 1.1,
+    // Configuração do Gemma:
+    // stop: STOP_WORDS,
   });
+
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+  if (saveWhisperTranscript) {
+    await DiagnosticFile.saveTextFile(`Whisper_${timestamp}.txt`, transcript);
+  }
+  await DiagnosticFile.saveTextFile(
+    `${MODEL_FILENAME.replace('.gguf', '')}_${timestamp}.txt`,
+    result.text,
+  );
 
   return parseStructuredJson(result.text);
 }

@@ -193,9 +193,7 @@ export function crisisToMigraineStructured(crisis: CrisisRecord): MigraineStruct
   };
 
   const localizacao =
-    crisis.location === 'atras_olhos' || crisis.location === null
-      ? null
-      : (crisis.location as MigraineStructured['localizacao']);
+    crisis.location === null ? null : (crisis.location as MigraineStructured['localizacao']);
 
   let nivel_incapacidade: MigraineStructured['nivel_incapacidade'] = null;
   if (crisis.intensity !== null) {

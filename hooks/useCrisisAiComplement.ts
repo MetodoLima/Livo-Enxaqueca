@@ -7,7 +7,6 @@ import {
   areModelsDownloaded,
   complementFromTextOnDevice,
   ensureModelsDownloaded,
-  ensureModelsLoaded,
   MODELS_TOTAL_SIZE_LABEL,
   onDeviceAvailable,
   transcribeAndComplement,
@@ -15,8 +14,8 @@ import {
 } from '@/services/onDeviceComplement';
 
 const STAGE_LABELS: Record<OnDeviceStage, string> = {
-  'downloading-stt': 'Baixando modelo de voz (Whisper, ~150MB)',
-  'downloading-llm': 'Baixando modelo de linguagem (Gemma, ~770MB)',
+  'downloading-stt': 'Baixando modelo de voz (Whisper Small, ~466MB)',
+  'downloading-llm': 'Baixando modelo de linguagem (Spark-X2.6 1.7B, ~1,09GB)',
   loading: 'Carregando modelos na memória...',
   transcribing: 'Transcrevendo áudio...',
   extracting: 'Extraindo dados estruturados...',
@@ -67,7 +66,6 @@ export function useCrisisAiComplement() {
     if (!areModelsDownloaded()) {
       await ensureModelsDownloaded(onStage);
     }
-    await ensureModelsLoaded(onStage);
   };
 
   const stopAndProcess = async (preFilled: MigraineStructured): Promise<MigraineRecord | null> => {
@@ -105,8 +103,7 @@ export function useCrisisAiComplement() {
     try {
       if (useLocalAi) {
         await ensureLocalModelsReady();
-        setStageLabel(STAGE_LABELS.extracting);
-        return await complementFromTextOnDevice(text);
+        return await complementFromTextOnDevice(text, onStage);
       }
       return await complementCrisis(preFilled, null, text);
     } catch (e) {
