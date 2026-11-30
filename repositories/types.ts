@@ -112,6 +112,7 @@ export interface SetupAnswer {
 
 export interface SetupRepository {
   listQuestions(): Promise<SetupQuestion[]>;
+  listMedicationNames(usuarioId: number): Promise<string[]>;
   saveAnswers(respostas: SetupAnswer[]): Promise<void>;
 }
 

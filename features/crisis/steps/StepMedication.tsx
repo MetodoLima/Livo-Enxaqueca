@@ -7,9 +7,10 @@ interface StepMedicationProps {
   data: CrisisRecord;
   onChange: (patch: Partial<CrisisRecord>) => void;
   onNext: () => void;
+  suggestedMedications?: string[];
 }
 
-export default function StepMedication({ data, onChange }: StepMedicationProps) {
+export default function StepMedication({ data, onChange, suggestedMedications }: StepMedicationProps) {
   return (
     <View className="gap-6">
       <Text variant="title">Tomou algum remédio?</Text>
@@ -17,6 +18,7 @@ export default function StepMedication({ data, onChange }: StepMedicationProps) 
         medications={data.medications}
         customMedications={data.customMedications}
         onChange={onChange}
+        suggestedMedications={suggestedMedications}
       />
     </View>
   );
