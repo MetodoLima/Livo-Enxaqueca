@@ -178,6 +178,7 @@ export type {
   RegistroDiaPatch,
   SessionRepository,
   SetupAnswer,
+  SetupBaseline,
   SetupOption,
   SetupQuestion,
   SaveOutcome,

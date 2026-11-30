@@ -473,3 +473,20 @@ sistema, permanece como trabalho futuro.
 | `/settings/privacy` | `features/settings/PrivacyPolicyScreen`. O item só aparece quando todas as seções de `constants/privacyPolicy.ts` têm texto, que o time escreve |
 
 "Fale com a equipe" fica com "Em breve" enquanto `EMAIL_DA_EQUIPE`, em `constants/contact.ts`, for `null`.
+
+### Baseline do setup nos Insights
+
+Os Insights usam duas respostas do setup como referência: a frequência de crises (passo 1) e as
+horas de sono em dias sem dor (passo 4).
+
+- Leitura: `setupRepository.getBaseline()` consulta `respostas_setup` (protegida por RLS). O
+  resultado fica em cache na chave `setupBaseline` de `sync_state` (`features/insights/loadSetupBaseline.ts`),
+  porque o setup não tem tela de edição.
+- Tendência: a faixa do setup (dias com dor por mês) só serve de referência quando o mês anterior
+  não tem crises ou o histórico tem menos de 60 dias. Nos demais casos vale a comparação entre
+  30 dias e 30 dias. A faixa mede dias com dor e o app conta crises, então a comparação é por faixa,
+  não por igualdade. Quem respondeu "Não sei" segue só com o cálculo antigo. A explicação e a base usada aparecem num diálogo aberto ao tocar no cartão "Tendência".
+- Sono: o cartão "Sono e crises" compara a média de horas em dias com e sem crise com a base. Um
+  dia tem crise se for coberto por `inicioCrise`–`fimCrise`. Com menos de 3 dias em algum dos
+  grupos, a tela pede mais registros em vez de mostrar média.
+- Lógica pura e testada em `features/insights/baseline.ts` (`tests/insightsBaseline.test.mjs`).

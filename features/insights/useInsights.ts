@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { crisisRepository } from '@/repositories';
+import { crisisRepository, dailyRecordRepository } from '@/repositories';
+import { duracaoSono, lerHorario, toLocalDateString } from '@/lib/format';
+import {
+  compararComBaseline,
+  diasComCrise,
+  historicoInsuficiente,
+  lerFaixaFrequencia,
+  sonoPorTipoDeDia,
+  type SonoInsight,
+} from '@/features/insights/baseline';
+import { loadSetupBaseline } from '@/features/insights/loadSetupBaseline';
 import { useSync } from '@/contexts/SyncContext';
 import { medicationLabel, symptomLabel } from '@/types/crisis';
 
@@ -18,7 +28,15 @@ export interface InsightsData {
   topSintomas: InsightItem[];
   topRegions: InsightItem[];
   topMedicamentos: InsightItem[];
-  trend: { direction: 'up' | 'down' | 'stable'; pct: number } | null;
+  trend: {
+    direction: 'up' | 'down' | 'stable';
+    pct: number;
+    referencia: 'periodo-anterior' | 'baseline-setup';
+    baseline: string | null;
+    ultimos30: number;
+    anteriores30: number;
+  } | null;
+  sono: SonoInsight | null;
 }
 
 function countTop(items: string[], total: number, limit = 5): InsightItem[] {
@@ -60,6 +78,7 @@ export function useInsights() {
           topRegions: [],
           topMedicamentos: [],
           trend: null,
+          sono: null,
         });
         return;
       }
@@ -113,14 +132,48 @@ export function useInsights() {
       ).length;
 
       let trend: InsightsData['trend'] = null;
-      if (prev30 > 0) {
+      const setup = await loadSetupBaseline();
+      const faixa = lerFaixaFrequencia(setup?.faixaFrequencia);
+
+      if (faixa && (prev30 === 0 || historicoInsuficiente(comInicio[0]?.inicioCrise ?? null, now))) {
+        trend = {
+          ...compararComBaseline(last30, faixa),
+          referencia: 'baseline-setup',
+          baseline: setup?.faixaFrequencia ?? null,
+          ultimos30: last30,
+          anteriores30: prev30,
+        };
+      } else if (prev30 > 0) {
         const pct = Math.round((Math.abs(last30 - prev30) / prev30) * 100);
         trend = {
           direction: last30 < prev30 ? 'down' : last30 > prev30 ? 'up' : 'stable',
           pct,
+          referencia: 'periodo-anterior',
+          baseline: null,
+          ultimos30: last30,
+          anteriores30: prev30,
         };
       } else if (last30 > 0) {
-        trend = { direction: 'up', pct: 100 };
+        trend = { direction: 'up', pct: 100, referencia: 'periodo-anterior', baseline: null, ultimos30: last30, anteriores30: prev30 };
+      }
+
+      let sono: SonoInsight | null = null;
+      if (setup?.horasSonoBase != null && comInicio.length > 0) {
+        const dias = await dailyRecordRepository.listBetween(
+          toLocalDateString(comInicio[0].inicioCrise),
+          toLocalDateString(now),
+        );
+        const registros = dias.flatMap((d) => {
+          const dormi = lerHorario(d.dormiAs);
+          const acordei = lerHorario(d.acordeiAs);
+          return dormi && acordei ? [{ data: d.data, horas: duracaoSono(dormi, acordei) }] : [];
+        });
+        if (registros.length > 0) {
+          const diasDeCrise = diasComCrise(
+            comInicio.map((c) => ({ inicio: c.inicioCrise, fim: c.fimCrise })),
+          );
+          sono = sonoPorTipoDeDia(registros, diasDeCrise, setup.horasSonoBase);
+        }
       }
 
       setData({
@@ -133,6 +186,7 @@ export function useInsights() {
         topRegions: countTop(allRegions, total),
         topMedicamentos: countTop(allMedicamentos, total, 0),
         trend,
+        sono,
       });
     } catch (err: any) {
       setError(err?.message ?? 'Erro ao buscar insights');

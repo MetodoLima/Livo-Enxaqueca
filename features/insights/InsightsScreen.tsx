@@ -1,11 +1,13 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   Activity,
   CalendarDays,
   Clock,
+  Info,
   Minus,
+  Moon,
   RefreshCw,
   TrendingDown,
   TrendingUp,
@@ -14,6 +16,7 @@ import {
 } from 'lucide-react-native';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
+import Dialog from '@/components/ui/Dialog';
 import EmptyState from '@/components/ui/EmptyState';
 import ErrorState from '@/components/ui/ErrorState';
 import IconBadge from '@/components/ui/IconBadge';
@@ -21,7 +24,9 @@ import LoadingState from '@/components/ui/LoadingState';
 import Screen from '@/components/ui/Screen';
 import ScreenHeader from '@/components/ui/ScreenHeader';
 import Text from '@/components/ui/Text';
-import { useInsights } from '@/features/insights/useInsights';
+import type { SonoInsight } from '@/features/insights/baseline';
+import { useColorPalette } from '@/contexts/ColorThemeContext';
+import { useInsights, type InsightsData } from '@/features/insights/useInsights';
 import { useQualitativeAnalysis } from '@/features/insights/useQualitativeAnalysis';
 import BarList, { type BarTone } from '@/features/insights/components/BarList';
 import { SERVIDOR_DE_IA_DISPONIVEL } from '@/services/api';
@@ -35,6 +40,67 @@ const ANALYSIS_SECTIONS = [
 const GAP_DA_FILEIRA = 12;
 
 const decimal = (n: number) => String(n).replace('.', ',');
+
+function horas(n: number): string {
+  return `${decimal(n)} h`;
+}
+
+function diferenca(delta: number | null): string {
+  if (delta === null) return '';
+  if (delta === 0) return 'igual à sua base';
+  return `${delta > 0 ? '+' : '−'}${decimal(Math.abs(delta))} h vs. sua base`;
+}
+
+function LinhaDeSono({ rotulo, media, delta, dias }: { rotulo: string; media: number | null; delta: number | null; dias: number }) {
+  const valor = media === null ? 'sem registros' : horas(media);
+  const detalhe = media === null ? '' : diferenca(delta);
+  return (
+    <View
+      className="flex-row items-center justify-between gap-3"
+      accessible
+      accessibilityLabel={`${rotulo}: ${valor}${detalhe ? `, ${detalhe}` : ''}, em ${dias} ${dias === 1 ? 'dia' : 'dias'}`}
+    >
+      <View className="flex-1">
+        <Text weight="semibold">{rotulo}</Text>
+        <Text variant="caption" tone="muted">
+          {dias} {dias === 1 ? 'dia' : 'dias'}
+        </Text>
+      </View>
+      <View className="items-end">
+        <Text variant="heading">{valor}</Text>
+        {detalhe ? (
+          <Text variant="caption" tone="muted">
+            {detalhe}
+          </Text>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function CartaoDeSono({ sono }: { sono: SonoInsight }) {
+  return (
+    <Card padding="sm" className="gap-3">
+      <View className="flex-row items-center gap-3">
+        <IconBadge icon={Moon} />
+        <View className="flex-1">
+          <Text variant="heading">Sono e crises</Text>
+          <Text variant="caption" tone="muted">
+            Sua base: {horas(sono.base)} por noite
+          </Text>
+        </View>
+      </View>
+      {sono.suficiente ? (
+        <>
+          <LinhaDeSono rotulo="Dias com crise" media={sono.mediaComCrise} delta={sono.deltaComCrise} dias={sono.diasComCrise} />
+          <LinhaDeSono rotulo="Dias sem crise" media={sono.mediaSemCrise} delta={sono.deltaSemCrise} dias={sono.diasSemCrise} />
+        </>
+      ) : (
+        <Text tone="muted">Poucos registros para comparar. Faltam dias com e sem crise (mín. 3 de cada).</Text>
+      )}
+    </Card>
+  );
+}
 
 function duracao(horas: number): string {
   const h = Math.floor(horas);
@@ -50,17 +116,33 @@ function Numero({
   unidade,
   rotulo,
   largura,
+  onPress,
+  cardRef,
 }: {
   icon: LucideIcon;
   valor: string;
   unidade?: string;
   rotulo: string;
   largura: number;
+  onPress?: () => void;
+  cardRef?: Ref<View>;
 }) {
+  const { roles } = useColorPalette();
+  const corInfo = roles.contentMuted;
+  const descricao = `${rotulo}: ${valor}${unidade ? ` ${unidade}` : ''}`;
   return (
-    <Card padding="sm" style={largura > 0 ? { width: largura } : undefined}>
-      <View className="gap-2" accessible accessibilityLabel={`${rotulo}: ${valor}${unidade ? ` ${unidade}` : ''}`}>
-        <IconBadge icon={icon} />
+    <Card
+      padding="sm"
+      style={largura > 0 ? { width: largura } : undefined}
+      onPress={onPress}
+      ref={cardRef}
+      accessibilityLabel={onPress ? `${descricao}. Toque para entender` : undefined}
+    >
+      <View className="gap-2" accessible={!onPress} accessibilityLabel={onPress ? undefined : descricao}>
+        <View className="flex-row items-center justify-between">
+          <IconBadge icon={icon} />
+          {onPress ? <Info size={16} color={corInfo} /> : null}
+        </View>
         <View className="flex-row flex-wrap items-baseline gap-x-1">
           <Text variant="title">{valor}</Text>
           {unidade ? (
@@ -94,11 +176,64 @@ function Barras({ titulo, itens, tone }: { titulo: string; itens: { nome: string
   );
 }
 
+function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
+  return (
+    <View className="gap-1" accessible accessibilityLabel={`${rotulo}: ${valor}`}>
+      <Text variant="caption" tone="muted">
+        {rotulo}
+      </Text>
+      <Text weight="semibold">{valor}</Text>
+    </View>
+  );
+}
+
+const crises = (n: number) => `${n} ${n === 1 ? 'crise' : 'crises'}`;
+
+function ExplicacaoDaTendencia({
+  trend,
+  direcao,
+  pct,
+}: {
+  trend: NonNullable<InsightsData['trend']>;
+  direcao: 'up' | 'down' | 'stable';
+  pct: number;
+}) {
+  const resumo =
+    direcao === 'stable'
+      ? 'Suas crises estão estáveis.'
+      : `Suas crises estão em ${direcao === 'down' ? 'queda' : 'alta'} de ${pct}%.`;
+  const usaBase = trend.referencia === 'baseline-setup' && trend.baseline;
+
+  return (
+    <View className="gap-3">
+      <Text weight="semibold">{resumo}</Text>
+      <Linha rotulo="Últimos 30 dias" valor={crises(trend.ultimos30)} />
+      {usaBase ? (
+        <>
+          <Linha rotulo="Sua base" valor={`${trend.baseline} com dor por mês`} />
+          <Text variant="caption" tone="muted">
+            Ainda não há um mês anterior para comparar, então usamos a frequência que você informou no cadastro.
+          </Text>
+        </>
+      ) : (
+        <>
+          <Linha rotulo="30 dias anteriores" valor={crises(trend.anteriores30)} />
+          <Text variant="caption" tone="muted">
+            Comparamos os últimos 30 dias com o mês anterior.
+          </Text>
+        </>
+      )}
+    </View>
+  );
+}
+
 export default function InsightsScreen() {
   const router = useRouter();
   const { data, loading, error, refetch } = useInsights();
   const { analysis, loading: analysisLoading, error: analysisError, generate } = useQualitativeAnalysis();
   const [larguraDaFileira, setLarguraDaFileira] = useState(0);
+  const [tendenciaAberta, setTendenciaAberta] = useState(false);
+  const tendenciaRef = useRef<View>(null);
 
   const larguraDoCartao = larguraDaFileira > 0 ? (larguraDaFileira - GAP_DA_FILEIRA) / 2 : 0;
 
@@ -180,6 +315,8 @@ export default function InsightsScreen() {
             unidade={direcao === 'stable' ? undefined : `${pct}%`}
             rotulo="Tendência"
             largura={larguraDoCartao}
+            onPress={data.trend ? () => setTendenciaAberta(true) : undefined}
+            cardRef={tendenciaRef}
           />
         </Fileira>
 
@@ -195,13 +332,7 @@ export default function InsightsScreen() {
           </View>
         </Card>
 
-        <Card padding="sm" className="gap-2">
-          <Text variant="heading">Entendendo a tendência</Text>
-          <Text tone="muted">
-            Comparamos suas crises dos últimos 30 dias com o mês anterior. Se estiver em queda, seu tratamento está no
-            caminho certo!
-          </Text>
-        </Card>
+        {data.sono ? <CartaoDeSono sono={data.sono} /> : null}
 
         {data.topTriggers.length > 0 ? <Barras titulo="Todos os gatilhos" itens={data.topTriggers} tone="attention" /> : null}
         {data.topSintomas.length > 0 ? <Barras titulo="Sintomas comuns" itens={data.topSintomas} tone="secondary" /> : null}
@@ -244,6 +375,16 @@ export default function InsightsScreen() {
           </Card>
         ) : null}
       </View>
+
+      <Dialog
+        visible={tendenciaAberta}
+        title="Entendendo a tendência"
+        onClose={() => setTendenciaAberta(false)}
+        returnFocusTo={tendenciaRef}
+        botaoFechar
+      >
+        {data.trend ? <ExplicacaoDaTendencia trend={data.trend} direcao={direcao} pct={pct} /> : null}
+      </Dialog>
     </Screen>
   );
 }
