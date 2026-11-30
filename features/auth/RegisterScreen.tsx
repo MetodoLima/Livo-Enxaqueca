@@ -9,6 +9,7 @@ import Screen from '@/components/ui/Screen';
 import ScreenHeader from '@/components/ui/ScreenHeader';
 import Text from '@/components/ui/Text';
 import TextField from '@/components/ui/TextField';
+import { faltamNaSenha } from '@/lib/passwordRules';
 import { sessionRepository } from '@/repositories';
 
 const CAMPO_VAZIO = 'Preencha este campo.';
@@ -43,33 +44,6 @@ export default function RegisterScreen() {
   const validateEmail = (email: string): boolean => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     return emailRegex.test(email);
-  };
-
-  const validatePassword = (password: string): string[] => {
-    const errors: string[] = [];
-
-    if (password.length < 8) {
-      errors.push('Mínimo de 8 dígitos');
-    }
-    if (!/[A-Z]/.test(password)) {
-      errors.push('Uma letra maiúscula');
-    }
-    if (!/[a-z]/.test(password)) {
-      errors.push('Uma letra minúscula');
-    }
-    if (!/\d/.test(password)) {
-      errors.push('Um número');
-    }
-    if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
-      errors.push('Um símbolo especial');
-    }
-
-    return errors;
-  };
-
-  const faltamNaSenha = (password: string): string => {
-    const errors = validatePassword(password);
-    return errors.length > 0 ? `Faltam: ${errors.join(', ')}` : '';
   };
 
   const validateConfirmPassword = useCallback((pwd: string, confirmPwd: string) => {

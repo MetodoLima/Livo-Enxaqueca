@@ -14,6 +14,10 @@ function isValidKey(value: string | null): value is string {
   return value !== null && /^[0-9a-f]{64}$/.test(value);
 }
 
+export async function apagarChaveDoBanco(): Promise<void> {
+  await SecureStore.deleteItemAsync(SECURE_STORE_KEY);
+}
+
 export async function getDatabaseEncryptionKey(): Promise<string> {
   try {
     const storedKey = await SecureStore.getItemAsync(SECURE_STORE_KEY);

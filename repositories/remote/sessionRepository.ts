@@ -1,5 +1,6 @@
+import { isAuthRetryableFetchError, type AuthError } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
-import type { AuthOutcome, SessionRepository, SignUpOutcome } from '@/repositories/types';
+import type { AuthOutcome, ResultadoDeConta, SessionRepository, SignUpOutcome } from '@/repositories/types';
 
 export const sessionRepository: SessionRepository = {
   async signIn(email: string, senha: string): Promise<AuthOutcome> {
@@ -37,4 +38,26 @@ export const sessionRepository: SessionRepository = {
     const { error } = await supabase.auth.updateUser({ data: { setupCompleted: true } });
     return { error: error?.message ?? null };
   },
+
+  async alterarSenha(email: string, atual: string, nova: string): Promise<ResultadoDeConta> {
+    const confirmacao = await supabase.auth.signInWithPassword({ email, password: atual });
+    if (confirmacao.error) return { codigo: codigoDoErro(confirmacao.error) };
+
+    const troca = await supabase.auth.updateUser({ password: nova });
+    if (troca.error) return { codigo: codigoDoErro(troca.error) };
+
+    await supabase.auth.signOut({ scope: 'others' }).catch(() => undefined);
+    return { codigo: null };
+  },
+
+  async sairNesteAparelho(): Promise<ResultadoDeConta> {
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
+    return { codigo: error ? codigoDoErro(error) : null };
+  },
 };
+
+function codigoDoErro(erro: AuthError): string {
+  if (isAuthRetryableFetchError(erro) || erro.status === 0) return 'rede';
+  if (erro.status === 429) return 'over_request_rate_limit';
+  return erro.code ?? 'desconhecido';
+}

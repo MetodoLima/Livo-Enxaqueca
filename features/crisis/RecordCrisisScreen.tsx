@@ -7,7 +7,7 @@ import Dialog from '@/components/ui/Dialog';
 import Screen from '@/components/ui/Screen';
 import Text from '@/components/ui/Text';
 import { createEmptyCrisis, type CrisisRecord } from '@/types/crisis';
-import { useCrisis } from '@/contexts/CrisisContext';
+import { CHAVE_DO_RASCUNHO_DE_CRISE as DRAFT_KEY, useCrisis } from '@/contexts/CrisisContext';
 import { crisisRepository } from '@/repositories';
 
 import HelpModal from '@/features/crisis/components/HelpModal';
@@ -50,7 +50,6 @@ const AJUDA: Partial<Record<Step, Ajuda>> = {
   },
 };
 
-const DRAFT_KEY = 'crisis_draft';
 
 function motivoDoBloqueio(step: Step, crisis: CrisisRecord): string | undefined {
   if (step === 1) {

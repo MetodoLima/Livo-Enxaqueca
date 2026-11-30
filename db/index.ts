@@ -1,7 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 import * as SecureStore from 'expo-secure-store';
 import { MIGRACOES } from './schema';
-import { getDatabaseEncryptionKey } from './encryptionKey';
+import { apagarChaveDoBanco, getDatabaseEncryptionKey } from './encryptionKey';
 import { migratePlaintextDatabase } from './plaintextMigration';
 
 const DATABASE_NAME = 'livo.db';
@@ -190,7 +190,54 @@ async function validarBancoCriptografado(db: SQLite.SQLiteDatabase): Promise<Dat
   }
 }
 
+let apagando = false;
+
+export class BancoSendoApagado extends Error {
+  readonly codigo = 'banco-sendo-apagado';
+
+  constructor() {
+    super('O banco local está sendo apagado.');
+  }
+}
+
+function naoEncontrado(erro: unknown): boolean {
+  return erro instanceof Error && /not found/i.test(erro.message);
+}
+
+export async function apagarBancoLocal(): Promise<void> {
+  apagando = true;
+  try {
+    const aberto = dbPromise;
+    dbPromise = null;
+    if (aberto) {
+      const db = await aberto.catch(() => null);
+      await db?.closeAsync();
+    }
+
+    const marker = await readPlaintextMigrationMarker().catch(() => null);
+    const nomes = new Set([DATABASE_NAME, marker?.destinationDatabaseName].filter((n): n is string => !!n));
+    for (const nome of nomes) {
+      try {
+        await SQLite.deleteDatabaseAsync(nome);
+      } catch (erro) {
+        if (!naoEncontrado(erro)) throw erro;
+      }
+    }
+
+    await SecureStore.deleteItemAsync(PLAINTEXT_MIGRATION_MARKER);
+    await apagarChaveDoBanco();
+  } catch (erro) {
+    apagando = false;
+    throw erro;
+  }
+}
+
+export function liberarBancoLocal(): void {
+  apagando = false;
+}
+
 export function getDb(): Promise<SQLite.SQLiteDatabase> {
+  if (apagando) return Promise.reject(new BancoSendoApagado());
   if (!dbPromise) {
     dbPromise = open().catch((erro) => {
       dbPromise = null;
