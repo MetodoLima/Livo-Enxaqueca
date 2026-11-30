@@ -60,6 +60,8 @@ export const crisisRepository = {
     const condicoes: string[] = [];
     const params: string[] = [];
 
+    if (filtro.excluirDeletados) condicoes.push('deleted_at is null');
+
     if (filtro.desde) {
       condicoes.push('inicio_crise >= ?');
       params.push(filtro.desde.toISOString());
@@ -93,8 +95,9 @@ export const crisisRepository = {
 
     const ids = crises.map((c) => c.id);
     const marcadores = ids.map(() => '?').join(', ');
+    const filtroFases = filtro.excluirDeletados ? ' and deleted_at is null' : '';
     const fases = await db.getAllAsync<FaseRow>(
-      `select ${COLUNAS_FASE} from registro_crise where crise_id in (${marcadores})`,
+      `select ${COLUNAS_FASE} from registro_crise where crise_id in (${marcadores})${filtroFases}`,
       ids,
     );
 
