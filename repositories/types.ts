@@ -132,4 +132,10 @@ export interface SessionRepository {
   signUp(dados: { email: string; senha: string; nome: string }): Promise<SignUpOutcome>;
   signOut(): Promise<void>;
   markSetupCompleted(): Promise<AuthOutcome>;
+  alterarSenha(email: string, atual: string, nova: string): Promise<ResultadoDeConta>;
+  sairNesteAparelho(): Promise<ResultadoDeConta>;
+}
+
+export interface ResultadoDeConta {
+  codigo: string | null;
 }

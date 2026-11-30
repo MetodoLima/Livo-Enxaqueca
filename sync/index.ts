@@ -37,6 +37,10 @@ async function executar(): Promise<SyncResult> {
   };
 }
 
+export async function aguardarSincronizacao(): Promise<void> {
+  await emAndamento?.catch(() => undefined);
+}
+
 export function enviarPendentes(): Promise<number> {
   if (emAndamento) return emAndamento.then((r) => r.enviados);
 
