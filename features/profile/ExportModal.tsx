@@ -8,7 +8,7 @@ import Text from '@/components/ui/Text';
 import { useColorPalette } from '@/contexts/ColorThemeContext';
 
 export const TIME_OPTIONS = [
-  { months: 1, label: 'Último mês', sublabel: 'Crises dos últimos 30 dias' },
+  { months: 1, label: 'Último mês', sublabel: 'Crises registradas no último mês' },
   { months: 3, label: 'Últimos 3 meses', sublabel: 'Crises dos últimos 3 meses' },
   { months: 6, label: 'Últimos 6 meses', sublabel: 'Crises dos últimos 6 meses' },
   { months: 12, label: 'Último ano', sublabel: 'Crises dos últimos 12 meses' },

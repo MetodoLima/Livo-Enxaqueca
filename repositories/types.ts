@@ -26,6 +26,7 @@ export interface CrisisFilter {
   ate?: Date;
   comecouAntesDe?: Date;
   terminaApos?: Date;
+  excluirDeletados?: boolean;
   ordem?: 'asc' | 'desc';
 }
 
