@@ -111,10 +111,16 @@ export interface SetupAnswer {
   valorAbaixoMin?: boolean;
 }
 
+export interface SetupBaseline {
+  faixaFrequencia: string | null;
+  horasSonoBase: number | null;
+}
+
 export interface SetupRepository {
   listQuestions(): Promise<SetupQuestion[]>;
   listMedicationNames(usuarioId: number): Promise<string[]>;
   saveAnswers(respostas: SetupAnswer[]): Promise<void>;
+  getBaseline(): Promise<SetupBaseline>;
 }
 
 export interface UserRepository {

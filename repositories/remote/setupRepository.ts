@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase';
-import type { SetupAnswer, SetupQuestion, SetupRepository } from '@/repositories/types';
+import type { SetupAnswer, SetupBaseline, SetupQuestion, SetupRepository } from '@/repositories/types';
 
 type PerguntaRow = {
   id: number;
@@ -20,6 +20,19 @@ function toQuestion(row: PerguntaRow): SetupQuestion {
       texto: o.texto,
     })),
   };
+}
+
+type BaselineRow = {
+  valor_numero: number | null;
+  perguntas_setup: { passo_setup: number; tipo: string } | { passo_setup: number; tipo: string }[] | null;
+  opcoes_pergunta: { texto: string } | { texto: string }[] | null;
+};
+
+const PASSO_FREQUENCIA = 1;
+const PASSO_SONO = 4;
+
+function um<T>(valor: T | T[] | null): T | null {
+  return Array.isArray(valor) ? (valor[0] ?? null) : valor;
 }
 
 function toRow(resposta: SetupAnswer): Record<string, unknown> {
@@ -71,5 +84,31 @@ export const setupRepository: SetupRepository = {
 
     const { error } = await supabase.from('respostas_setup').insert(respostas.map(toRow));
     if (error) throw error;
+  },
+
+  async getBaseline(): Promise<SetupBaseline> {
+    const { data, error } = await supabase
+      .from('respostas_setup')
+      .select('valor_numero, perguntas_setup(passo_setup, tipo), opcoes_pergunta(texto)')
+      .order('id', { ascending: false });
+
+    if (error) throw error;
+
+    let faixaFrequencia: string | null = null;
+    let horasSonoBase: number | null = null;
+
+    for (const linha of (data ?? []) as unknown as BaselineRow[]) {
+      const pergunta = um(linha.perguntas_setup);
+      if (!pergunta) continue;
+
+      if (pergunta.passo_setup === PASSO_FREQUENCIA && faixaFrequencia === null) {
+        faixaFrequencia = um(linha.opcoes_pergunta)?.texto ?? null;
+      }
+      if (pergunta.passo_setup === PASSO_SONO && pergunta.tipo === 'range' && horasSonoBase === null) {
+        horasSonoBase = linha.valor_numero === null ? null : Number(linha.valor_numero);
+      }
+    }
+
+    return { faixaFrequencia, horasSonoBase };
   },
 };

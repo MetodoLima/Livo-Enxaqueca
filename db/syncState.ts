@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { getDb } from './index';
 
-export type SyncKey = 'owner' | 'lastPulledAt';
+export type SyncKey = 'owner' | 'lastPulledAt' | 'setupBaseline';
 
 export async function getSyncValue(key: SyncKey, db?: SQLiteDatabase): Promise<string | null> {
   const banco = db ?? (await getDb());
