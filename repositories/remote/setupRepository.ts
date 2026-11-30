@@ -49,6 +49,23 @@ export const setupRepository: SetupRepository = {
     return (data as PerguntaRow[]).map(toQuestion);
   },
 
+  async listMedicationNames(usuarioId: number): Promise<string[]> {
+    const { data, error } = await supabase
+      .from('respostas_setup')
+      .select('valor_texto, perguntas_setup!inner()')
+      .eq('user_id', usuarioId)
+      .eq('perguntas_setup.passo_setup', 7)
+      .eq('perguntas_setup.tipo', 'text')
+      .is('deleted_at', null)
+      .not('valor_texto', 'is', null)
+      .order('id', { ascending: true });
+
+    if (error) throw error;
+    return (data ?? []).flatMap(({ valor_texto }) =>
+      typeof valor_texto === 'string' && valor_texto.trim() ? [valor_texto] : [],
+    );
+  },
+
   async saveAnswers(respostas: SetupAnswer[]): Promise<void> {
     if (respostas.length === 0) return;
 
