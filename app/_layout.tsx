@@ -186,6 +186,7 @@ function RootLayoutNav() {
         <Stack.Screen name="record-crisis" options={{ presentation: 'modal', headerShown: false }} />
         <Stack.Screen name="crisis/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="appearance" options={{ headerShown: false }} />
+        <Stack.Screen name="reminders" options={{ headerShown: false }} />
         <Stack.Screen name="settings/index" options={{ headerShown: false }} />
         <Stack.Screen name="settings/password" options={{ headerShown: false }} />
         <Stack.Screen name="settings/privacy" options={{ headerShown: false }} />
