@@ -147,3 +147,63 @@ export interface SessionRepository {
 export interface ResultadoDeConta {
   codigo: string | null;
 }
+
+export type PlataformaDispositivo = 'android' | 'ios';
+
+export interface PreferenciasNotificacao {
+  climaAtivo: boolean;
+  updatedAt: string;
+}
+
+export interface NotificationPreferencesRepository {
+  get(): Promise<PreferenciasNotificacao | null>;
+  setClimaAtivo(climaAtivo: boolean): Promise<PreferenciasNotificacao>;
+}
+
+export interface DispositivoPush {
+  id: string;
+  expoPushToken: string;
+  plataforma: PlataformaDispositivo;
+  ativo: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RegistrarDispositivoInput {
+  expoPushToken: string;
+  plataforma: PlataformaDispositivo;
+}
+
+export interface PushDeviceRepository {
+  list(): Promise<DispositivoPush[]>;
+  register(input: RegistrarDispositivoInput): Promise<DispositivoPush>;
+  deactivateByToken(expoPushToken: string): Promise<void>;
+  deactivateById(id: string): Promise<void>;
+}
+
+export interface LocalizacaoUsuario {
+  latitude: number;
+  longitude: number;
+  updatedAt: string;
+}
+
+export interface SalvarLocalizacaoInput {
+  latitude: number;
+  longitude: number;
+}
+
+export interface UserLocationRepository {
+  get(): Promise<LocalizacaoUsuario | null>;
+  save(input: SalvarLocalizacaoInput): Promise<LocalizacaoUsuario>;
+}
+
+export interface HistoricoAlertaClima {
+  id: string;
+  tipoAlerta: string;
+  sensacaoTermica: number;
+  enviadoEm: string;
+}
+
+export interface WeatherAlertHistoryRepository {
+  listRecent(limit?: number): Promise<HistoricoAlertaClima[]>;
+}

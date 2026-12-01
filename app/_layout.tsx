@@ -15,6 +15,8 @@ import { CrisisProvider } from '@/contexts/CrisisContext';
 import { SyncProvider } from '@/contexts/SyncContext';
 import { ConnectivityProvider } from '@/contexts/ConnectivityContext';
 import { useConnectivity } from '@/hooks/useConnectivity';
+import { useLocationSync } from '@/hooks/useLocationSync';
+import { usePushTokenSync } from '@/hooks/usePushTokenSync';
 import { supabase } from '@/lib/supabase';
 import { useRouter, useSegments, useRootNavigationState } from 'expo-router';
 
@@ -196,6 +198,9 @@ function RootLayoutNav() {
 }
 
 function ProtectedAppProviders() {
+  useLocationSync();
+  usePushTokenSync();
+
   return (
     <SyncProvider>
       <CrisisProvider>

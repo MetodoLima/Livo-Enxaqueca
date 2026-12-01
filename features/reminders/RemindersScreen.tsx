@@ -1,31 +1,43 @@
 import { useRouter } from 'expo-router';
-import { Bell, CloudSun, Info, MapPin, ThermometerSun } from 'lucide-react-native';
-import { View } from 'react-native';
+import { Bell, CircleAlert, CloudSun, MapPin, ThermometerSun, WifiOff } from 'lucide-react-native';
+import { ActivityIndicator, View } from 'react-native';
+import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
+import Chip from '@/components/ui/Chip';
 import IconBadge from '@/components/ui/IconBadge';
 import Notice from '@/components/ui/Notice';
 import Screen from '@/components/ui/Screen';
 import ScreenHeader from '@/components/ui/ScreenHeader';
+import SwitchRow from '@/components/ui/SwitchRow';
 import Text from '@/components/ui/Text';
 import { useColorPalette } from '@/contexts/ColorThemeContext';
+import { useWeatherAlerts } from '@/features/reminders/useWeatherAlerts';
 
 export default function RemindersScreen() {
   const router = useRouter();
   const { roles } = useColorPalette();
+  const {
+    climaAtivo,
+    carregando,
+    atualizando,
+    isOnline,
+    erroCarga,
+    aviso,
+    precisaConfiguracoes,
+    recarregar,
+    alternar,
+    abrirConfiguracoes,
+  } = useWeatherAlerts();
 
   return (
     <Screen scroll>
       <ScreenHeader
         title="Lembretes"
-        subtitle="Categorias de notificações previstas"
+        subtitle="Gerencie suas notificações de acompanhamento"
         onBack={() => router.back()}
       />
 
       <View className="gap-6">
-        <Notice icon={Info} tone="primary">
-          As opções para ativar e personalizar suas notificações estarão disponíveis em breve.
-        </Notice>
-
         <Card padding="md" className="gap-4">
           <View className="flex-row items-center gap-3">
             <IconBadge icon={Bell} tone="primary" />
@@ -35,6 +47,7 @@ export default function RemindersScreen() {
                 Acompanhamento contínuo
               </Text>
             </View>
+            <Chip label="Em breve" />
           </View>
 
           <Text>
@@ -72,9 +85,75 @@ export default function RemindersScreen() {
           <View className="flex-row items-center gap-2">
             <MapPin size={16} color={roles.contentMuted} />
             <Text variant="caption" tone="muted" className="flex-1">
-              Os alertas considerarão as condições climáticas da sua localização.
+              Os alertas considerarão as condições climáticas da sua localização aproximada.
             </Text>
           </View>
+
+          {!isOnline ? (
+            <Notice icon={WifiOff} tone="attention">
+              Sem internet. Conecte-se para ativar ou desativar os alertas climáticos.
+            </Notice>
+          ) : null}
+
+          {erroCarga ? (
+            <View className="gap-3">
+              <Notice icon={CircleAlert} tone="danger">
+                {erroCarga}
+              </Notice>
+              <Button title="Tentar novamente" variant="secondary" onPress={() => void recarregar()} />
+            </View>
+          ) : carregando ? (
+            <View
+              accessible
+              accessibilityRole="progressbar"
+              accessibilityLabel="Carregando preferência de alertas climáticos"
+              className="min-h-12 flex-row items-center justify-center gap-3 py-2"
+            >
+              <ActivityIndicator size="small" color={roles.primary} />
+              <Text variant="caption" tone="muted">
+                Carregando configuração...
+              </Text>
+            </View>
+          ) : (
+            <View className="gap-3">
+              <SwitchRow
+                label="Alertas de calor intenso"
+                description={atualizando ? 'Atualizando configuração...' : 'Receba avisos quando houver calor intenso na sua região'}
+                value={climaAtivo}
+                onValueChange={(valor) => void alternar(valor)}
+                disabled={atualizando || !isOnline}
+              />
+
+              {atualizando ? (
+                <View
+                  accessible
+                  accessibilityRole="progressbar"
+                  accessibilityLabel="Salvando preferência de alertas climáticos"
+                  className="flex-row items-center gap-2"
+                >
+                  <ActivityIndicator size="small" color={roles.primary} />
+                  <Text variant="caption" tone="muted">
+                    Configurando permissões e localização...
+                  </Text>
+                </View>
+              ) : null}
+
+              {aviso ? (
+                <View className="gap-3">
+                  <Notice icon={CircleAlert} tone="attention">
+                    {aviso}
+                  </Notice>
+                  {precisaConfiguracoes ? (
+                    <Button
+                      title="Abrir configurações do aparelho"
+                      variant="secondary"
+                      onPress={abrirConfiguracoes}
+                    />
+                  ) : null}
+                </View>
+              ) : null}
+            </View>
+          )}
         </Card>
       </View>
     </Screen>

@@ -1,4 +1,5 @@
 import { isAuthRetryableFetchError, type AuthError } from '@supabase/supabase-js';
+import { desativarTokenPushAtual } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 import type { AuthOutcome, ResultadoDeConta, SessionRepository, SignUpOutcome } from '@/repositories/types';
 
@@ -31,6 +32,7 @@ export const sessionRepository: SessionRepository = {
   },
 
   async signOut(): Promise<void> {
+    await desativarTokenPushAtual().catch(() => undefined);
     await supabase.auth.signOut();
   },
 
@@ -51,6 +53,7 @@ export const sessionRepository: SessionRepository = {
   },
 
   async sairNesteAparelho(): Promise<ResultadoDeConta> {
+    await desativarTokenPushAtual().catch(() => undefined);
     const { error } = await supabase.auth.signOut({ scope: 'local' });
     return { codigo: error ? codigoDoErro(error) : null };
   },

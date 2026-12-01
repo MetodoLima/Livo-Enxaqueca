@@ -1,0 +1,39 @@
+name: Check weather alerts
+
+on:
+  schedule:
+    - cron: '0 */3 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: weather-alerts-cron
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check-weather-alerts:
+    name: Processar alertas climaticos
+    runs-on: ubuntu-latest
+    steps:
+      - name: Chamar Edge Function check-weather-alerts
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Secrets SUPABASE_URL ou CRON_SECRET nao configurados."
+            exit 1
+          fi
+          STATUS=$(curl --silent --show-error --output /tmp/response.json --write-out '%{http_code}' \
+            --max-time 60 \
+            -X POST \
+            -H "x-cron-secret: $CRON_SECRET" \
+            -H "Content-Type: application/json" \
+            "$SUPABASE_URL/functions/v1/check-weather-alerts")
+          echo "HTTP $STATUS"
+          if [ "$STATUS" != "200" ]; then
+            cat /tmp/response.json
+            exit 1
+          fi
