@@ -80,7 +80,12 @@ export default function ProfileScreen() {
           description="Tema, cores, tamanho, fonte e espaçamento"
           onPress={() => router.push('/appearance')}
         />
-        <MenuItem icon={Bell} label="Lembretes" description="Medicações e hidratação" comingSoon />
+        <MenuItem
+          icon={Bell}
+          label="Lembretes"
+          description="Adesão e alertas climáticos"
+          onPress={() => router.push('/reminders')}
+        />
         <MenuItem
           ref={exportarRef}
           icon={FileText}
