@@ -139,16 +139,16 @@ export function mergeAiResultIntoCrisis(
     ['aura', 'aura'],
     ['tontura', 'tontura'],
   ];
-  let mergedSymptoms = [...current.symptoms];
+  // A IA só acrescenta sintomas. false significa "não citado no relato" (o sanitizer
+  // converte ausência em false), não "a pessoa não tem o sintoma", então não remove
+  // o que já foi marcado no formulário.
+  const mergedSymptoms = [...current.symptoms];
   for (const [field, id] of symptomMap) {
-    const val = s[field];
-    if (val === true && !mergedSymptoms.includes(id)) {
+    if (s[field] === true && !mergedSymptoms.includes(id)) {
       mergedSymptoms.push(id);
-    } else if (val === false) {
-      mergedSymptoms = mergedSymptoms.filter((sym) => sym !== id);
     }
   }
-  patch.symptoms = Array.from(new Set(mergedSymptoms));
+  patch.symptoms = mergedSymptoms;
 
   if (structured.medicamentos_tomados.length > 0) {
     const knownIds = MEDICATIONS.map((m) => m.id);

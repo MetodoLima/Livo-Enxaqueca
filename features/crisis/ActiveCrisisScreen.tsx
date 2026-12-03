@@ -193,7 +193,7 @@ export default function ActiveCrisisScreen() {
   // Diagnóstico da IA local: o registro como fica após a mesclagem, sem o complemento anterior.
   const salvarRelatorioMesclado = (patch: Partial<CrisisRecord>) => {
     const { aiComplement: _, ...mesclado } = { ...crisis, ...patch };
-    saveMergedReport(mesclado).catch((e) => console.warn('Falha ao salvar relatorio_mesclado.json', e));
+    void saveMergedReport(mesclado);
   };
 
   const stopAndProcess = async () => {
