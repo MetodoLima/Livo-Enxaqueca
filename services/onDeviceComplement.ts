@@ -86,7 +86,7 @@ export async function transcribeAndComplement(
 
   try {
     onStage?.('extracting');
-    const structured = await _llm.extractStructuredFromText(transcript, runFolder);
+    const structured = await _llm.extractStructuredFromText(transcript, preFilled, runFolder);
     return { record: { timestamp: new Date().toISOString(), transcript, structured }, runFolder };
   } finally {
     await _llm.unloadModel();
@@ -108,7 +108,7 @@ export async function complementFromTextOnDevice(
   await _llm.loadModel();
   try {
     onStage?.('extracting');
-    const structured = await _llm.extractStructuredFromText(text, runFolder);
+    const structured = await _llm.extractStructuredFromText(text, preFilled, runFolder);
     return { record: { timestamp: new Date().toISOString(), transcript: text, structured }, runFolder };
   } finally {
     await _llm.unloadModel();
