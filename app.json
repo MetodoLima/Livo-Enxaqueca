@@ -68,7 +68,8 @@
           "faceIDPermission": "Permitir que o Livo use o Face ID para desbloquear seus dados."
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true

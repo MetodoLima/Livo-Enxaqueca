@@ -14,6 +14,7 @@ import { AppLockProvider } from '@/features/app-lock/AppLockContext';
 import { CrisisProvider } from '@/contexts/CrisisContext';
 import { SyncProvider } from '@/contexts/SyncContext';
 import { ConnectivityProvider } from '@/contexts/ConnectivityContext';
+import { AdherenceRemindersProvider } from '@/features/reminders/AdherenceRemindersContext';
 import { useConnectivity } from '@/hooks/useConnectivity';
 import { supabase } from '@/lib/supabase';
 import { useRouter, useSegments, useRootNavigationState } from 'expo-router';
@@ -199,7 +200,9 @@ function ProtectedAppProviders() {
   return (
     <SyncProvider>
       <CrisisProvider>
-        <RootLayoutNav />
+        <AdherenceRemindersProvider>
+          <RootLayoutNav />
+        </AdherenceRemindersProvider>
       </CrisisProvider>
     </SyncProvider>
   );
