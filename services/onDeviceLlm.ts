@@ -3,7 +3,13 @@ import { createDownloadResumable } from 'expo-file-system/legacy';
 import { initLlama, type LlamaContext } from 'llama.rn';
 import { MEDICATIONS } from '@/types/crisis';
 import type { MigraineStructured } from './api';
-import { saveRunJson, saveRunText } from './onDeviceDiagnostics';
+import {
+  markRuntimeMetrics,
+  saveRunJson,
+  saveRunText,
+  startRuntimeMetrics,
+  stopRuntimeMetrics,
+} from './onDeviceDiagnostics';
 
 // Configuração anterior: Gemma 3 1B Instruct Q4_K_M (~770MB).
 // const MODEL_URL =
@@ -52,6 +58,8 @@ export async function loadModel(): Promise<void> {
     throw new Error('Modelo não baixado. Chame downloadModel() primeiro.');
   }
 
+  // A medição de recursos começa quando o LLM sobe; o Whisper já foi liberado antes.
+  await startRuntimeMetrics('carregamento');
   context = await initLlama({
     model: modelFile.uri,
     use_mlock: true,
@@ -61,6 +69,8 @@ export async function loadModel(): Promise<void> {
 }
 
 export async function unloadModel(): Promise<void> {
+  // Encerra a medição se a extração não chegou a fazê-lo (ex.: erro na inferência).
+  await stopRuntimeMetrics();
   await context?.release();
   context = null;
 }
@@ -277,6 +287,7 @@ export async function extractStructuredFromText(
   }
 
   const isTucano2b4 = MODEL_FILENAME === 'tucano-2b4-instruct-q4_k_m.gguf';
+  await markRuntimeMetrics('inferencia');
   const result = await context.completion({
     ...(isTucano2b4
       ? { prompt: `<instruction>${SYSTEM_PROMPT_V2}\n\nRelato: ${transcript}</instruction>` }
@@ -295,6 +306,8 @@ export async function extractStructuredFromText(
     // stop: STOP_WORDS,
   });
 
+  const recursos = await stopRuntimeMetrics();
+
   // Resposta bruta em .txt: permite ver quando o modelo não gerou um JSON válido.
   await saveRunText(runFolder, `${MODEL_NAME}.txt`, result.text);
   await saveRunJson(runFolder, 'metricas.json', {
@@ -311,6 +324,14 @@ export async function extractStructuredFromText(
     stopping_word: result.stopping_word,
     context_full: result.context_full,
     interrupted: result.interrupted,
+    backend: {
+      gpu: context.gpu,
+      reasonNoGPU: context.reasonNoGPU,
+      devices: context.devices,
+      androidLib: context.androidLib,
+      systemInfo: context.systemInfo,
+    },
+    recursos,
   });
 
   const structured = parseStructuredJson(result.text);
