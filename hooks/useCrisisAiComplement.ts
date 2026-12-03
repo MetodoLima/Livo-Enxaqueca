@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { audioAvailable, useAudioRecorder } from './useAudioRecorder';
 import { useOnDeviceRecorder } from './useOnDeviceRecorder';
@@ -12,6 +12,7 @@ import {
   transcribeAndComplement,
   type OnDeviceStage,
 } from '@/services/onDeviceComplement';
+import { saveRunJson } from '@/services/onDeviceDiagnostics';
 
 const STAGE_LABELS: Record<OnDeviceStage, string> = {
   'downloading-stt': 'Baixando modelo de voz (Whisper Small, ~466MB)',
@@ -31,6 +32,8 @@ export function useCrisisAiComplement() {
   const [stageLabel, setStageLabel] = useState<string | null>(null);
   const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Pasta de diagnóstico da última execução local; null após uma execução em nuvem ou com falha.
+  const lastRunFolder = useRef<string | null>(null);
 
   const cloudRecorder = useAudioRecorder();
   const localRecorder = useOnDeviceRecorder();
@@ -70,13 +73,16 @@ export function useCrisisAiComplement() {
 
   const stopAndProcess = async (preFilled: MigraineStructured): Promise<MigraineRecord | null> => {
     setError(null);
+    lastRunFolder.current = null;
     try {
       if (useLocalAi) {
         const wavUri = await localRecorder.stopRecording();
         if (!wavUri) throw new Error('URI de áudio inválido.');
         setIsProcessing(true);
         await ensureLocalModelsReady();
-        return await transcribeAndComplement(wavUri, onStage);
+        const { record, runFolder } = await transcribeAndComplement(wavUri, preFilled, onStage);
+        lastRunFolder.current = runFolder;
+        return record;
       }
       const uri = await cloudRecorder.stopRecording();
       if (!uri) throw new Error('URI de áudio inválido.');
@@ -99,11 +105,14 @@ export function useCrisisAiComplement() {
 
   const submitText = async (preFilled: MigraineStructured, text: string): Promise<MigraineRecord | null> => {
     setError(null);
+    lastRunFolder.current = null;
     setIsProcessing(true);
     try {
       if (useLocalAi) {
         await ensureLocalModelsReady();
-        return await complementFromTextOnDevice(text, onStage);
+        const { record, runFolder } = await complementFromTextOnDevice(text, preFilled, onStage);
+        lastRunFolder.current = runFolder;
+        return record;
       }
       return await complementCrisis(preFilled, null, text);
     } catch (e) {
@@ -114,6 +123,15 @@ export function useCrisisAiComplement() {
       setStageLabel(null);
       setDownloadProgress(null);
     }
+  };
+
+  // Grava o registro após mergeAiResultIntoCrisis na pasta da última execução local.
+  // Sem execução local pendente (ex.: fluxo em nuvem), não faz nada.
+  const saveMergedReport = async (merged: unknown): Promise<void> => {
+    const runFolder = lastRunFolder.current;
+    if (!runFolder) return;
+    lastRunFolder.current = null;
+    await saveRunJson(runFolder, 'relatorio_mesclado.json', merged);
   };
 
   return {
@@ -128,6 +146,7 @@ export function useCrisisAiComplement() {
     stopAndProcess,
     cancelRecording,
     submitText,
+    saveMergedReport,
     isProcessing,
     stageLabel,
     downloadProgress,

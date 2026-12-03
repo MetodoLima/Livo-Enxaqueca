@@ -1,4 +1,5 @@
-import type { MigraineRecord } from './api';
+import type { MigraineRecord, MigraineStructured } from './api';
+import { createRunFolder, saveRunJson, saveRunText } from './onDeviceDiagnostics';
 
 // Espelha o padrão defensivo de hooks/useAudioRecorder.ts: em web (`npm run web`) ou
 // Expo Go, esses módulos nativos não existem, então isolamos os requires para não
@@ -32,6 +33,13 @@ export type OnDeviceStage =
 // Tamanho combinado aproximado dos dois modelos (Whisper Small + Spark-X2.6 Q4_K_M).
 export const MODELS_TOTAL_SIZE_LABEL = '~1,56GB';
 
+// runFolder é a pasta em Download/Livo com os artefatos desta execução; a tela grava
+// nela o registro após a mesclagem (ver saveMergedReport em hooks/useCrisisAiComplement.ts).
+export interface OnDeviceResult {
+  record: MigraineRecord;
+  runFolder: string;
+}
+
 export function areModelsDownloaded(): boolean {
   if (!_stt || !_llm) return false;
   return _stt.isModelDownloaded() && _llm.isModelDownloaded();
@@ -53,9 +61,13 @@ export async function ensureModelsDownloaded(
 
 export async function transcribeAndComplement(
   wavUri: string,
+  preFilled: MigraineStructured,
   onStage?: (stage: OnDeviceStage) => void,
-): Promise<MigraineRecord> {
+): Promise<OnDeviceResult> {
   if (!_stt || !_llm) throw new Error('Módulos on-device indisponíveis neste build.');
+
+  const runFolder = createRunFolder(_llm.MODEL_NAME);
+  await saveRunJson(runFolder, 'relatorio_preenchido.json', preFilled);
 
   onStage?.('loading');
   await _stt.loadModel();
@@ -67,14 +79,15 @@ export async function transcribeAndComplement(
   } finally {
     await _stt.unloadModel();
   }
+  await saveRunText(runFolder, 'whisper.txt', transcript);
 
   onStage?.('loading');
   await _llm.loadModel();
 
   try {
     onStage?.('extracting');
-    const structured = await _llm.extractStructuredFromText(transcript, true);
-    return { timestamp: new Date().toISOString(), transcript, structured };
+    const structured = await _llm.extractStructuredFromText(transcript, runFolder);
+    return { record: { timestamp: new Date().toISOString(), transcript, structured }, runFolder };
   } finally {
     await _llm.unloadModel();
   }
@@ -82,16 +95,21 @@ export async function transcribeAndComplement(
 
 export async function complementFromTextOnDevice(
   text: string,
+  preFilled: MigraineStructured,
   onStage?: (stage: OnDeviceStage) => void,
-): Promise<MigraineRecord> {
+): Promise<OnDeviceResult> {
   if (!_llm) throw new Error('Módulo on-device indisponível neste build.');
+
+  const runFolder = createRunFolder(_llm.MODEL_NAME);
+  await saveRunJson(runFolder, 'relatorio_preenchido.json', preFilled);
+  await saveRunText(runFolder, 'texto_digitado.txt', text);
 
   onStage?.('loading');
   await _llm.loadModel();
   try {
     onStage?.('extracting');
-    const structured = await _llm.extractStructuredFromText(text);
-    return { timestamp: new Date().toISOString(), transcript: text, structured };
+    const structured = await _llm.extractStructuredFromText(text, runFolder);
+    return { record: { timestamp: new Date().toISOString(), transcript: text, structured }, runFolder };
   } finally {
     await _llm.unloadModel();
   }

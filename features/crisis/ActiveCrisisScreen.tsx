@@ -31,6 +31,7 @@ import {
   SYMPTOMS,
   crisisToMigraineStructured,
   mergeAiResultIntoCrisis,
+  type CrisisRecord,
 } from '@/types/crisis';
 
 type Campo = 'intensity' | 'location' | 'symptoms' | 'medications';
@@ -103,6 +104,7 @@ export default function ActiveCrisisScreen() {
     stopAndProcess: stopAndProcessAi,
     cancelRecording,
     submitText: submitTextAi,
+    saveMergedReport,
     isProcessing,
     stageLabel,
     error,
@@ -188,6 +190,12 @@ export default function ActiveCrisisScreen() {
   ];
   const intensityLabel = crisis.intensity !== null ? `${crisis.intensity} de 10` : 'não definida';
 
+  // Diagnóstico da IA local: o registro como fica após a mesclagem, sem o complemento anterior.
+  const salvarRelatorioMesclado = (patch: Partial<CrisisRecord>) => {
+    const { aiComplement: _, ...mesclado } = { ...crisis, ...patch };
+    saveMergedReport(mesclado).catch((e) => console.warn('Falha ao salvar relatorio_mesclado.json', e));
+  };
+
   const stopAndProcess = async () => {
     AccessibilityInfo.announceForAccessibility('Analisando seu áudio...');
     const preFilled = crisisToMigraineStructured(crisis);
@@ -196,8 +204,10 @@ export default function ActiveCrisisScreen() {
       AccessibilityInfo.announceForAccessibility('Erro ao processar áudio.');
       return;
     }
+    const patch = mergeAiResultIntoCrisis(crisis, result.structured);
+    salvarRelatorioMesclado(patch);
     updateActiveCrisis({
-      ...mergeAiResultIntoCrisis(crisis, result.structured),
+      ...patch,
       aiComplement: { audioUri: null, textNote: null, aiResult: result },
     });
     setShowVoice(false);
@@ -213,8 +223,10 @@ export default function ActiveCrisisScreen() {
       AccessibilityInfo.announceForAccessibility('Erro ao processar texto.');
       return;
     }
+    const patch = mergeAiResultIntoCrisis(crisis, result.structured);
+    salvarRelatorioMesclado(patch);
     updateActiveCrisis({
-      ...mergeAiResultIntoCrisis(crisis, result.structured),
+      ...patch,
       aiComplement: { audioUri: null, textNote: text.trim(), aiResult: result },
     });
     setText('');

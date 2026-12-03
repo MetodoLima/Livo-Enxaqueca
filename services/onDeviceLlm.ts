@@ -1,9 +1,9 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { createDownloadResumable } from 'expo-file-system/legacy';
 import { initLlama, type LlamaContext } from 'llama.rn';
-import { NativeModules } from 'react-native';
 import { MEDICATIONS } from '@/types/crisis';
 import type { MigraineStructured } from './api';
+import { saveRunJson, saveRunText } from './onDeviceDiagnostics';
 
 // Configuração anterior: Gemma 3 1B Instruct Q4_K_M (~770MB).
 // const MODEL_URL =
@@ -22,7 +22,7 @@ const MODEL_FILENAME: string = 'Spark-X2.6-1.7B-Q4_K_M.gguf';
 
 const modelsDir = new Directory(Paths.document, 'models');
 const modelFile = new File(modelsDir, MODEL_FILENAME);
-const { DiagnosticFile } = NativeModules;
+export const MODEL_NAME = MODEL_FILENAME.replace('.gguf', '');
 const FORM_MEDICATION_IDS = MEDICATIONS.map(({ id }) => id).join('", "');
 
 let context: LlamaContext | null = null;
@@ -270,7 +270,7 @@ function parseStructuredJson(raw: string): MigraineStructured {
 
 export async function extractStructuredFromText(
   transcript: string,
-  saveWhisperTranscript = false,
+  runFolder: string,
 ): Promise<MigraineStructured> {
   if (!context) {
     throw new Error('Modelo on-device não carregado. Chame loadModel() primeiro.');
@@ -295,14 +295,25 @@ export async function extractStructuredFromText(
     // stop: STOP_WORDS,
   });
 
-  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-  if (saveWhisperTranscript) {
-    await DiagnosticFile.saveTextFile(`Whisper_${timestamp}.txt`, transcript);
-  }
-  await DiagnosticFile.saveTextFile(
-    `${MODEL_FILENAME.replace('.gguf', '')}_${timestamp}.txt`,
-    result.text,
-  );
+  // Resposta bruta em .txt: permite ver quando o modelo não gerou um JSON válido.
+  await saveRunText(runFolder, `${MODEL_NAME}.txt`, result.text);
+  await saveRunJson(runFolder, 'metricas.json', {
+    latencia_decode_ms: result.timings.predicted_ms,
+    vazao_tokens_por_segundo: result.timings.predicted_per_second,
+    timings: result.timings,
+    tokens_predicted: result.tokens_predicted,
+    tokens_evaluated: result.tokens_evaluated,
+    tokens_cached: result.tokens_cached,
+    truncated: result.truncated,
+    stopped_eos: result.stopped_eos,
+    stopped_word: result.stopped_word,
+    stopped_limit: result.stopped_limit,
+    stopping_word: result.stopping_word,
+    context_full: result.context_full,
+    interrupted: result.interrupted,
+  });
 
-  return parseStructuredJson(result.text);
+  const structured = parseStructuredJson(result.text);
+  await saveRunJson(runFolder, 'saida_sanitizada.json', structured);
+  return structured;
 }
