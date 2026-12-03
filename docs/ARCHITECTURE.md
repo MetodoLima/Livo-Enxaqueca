@@ -89,6 +89,8 @@ dia nada é herdado.
 | PIN, tentativas e último desbloqueio | SecureStore, `livo.app-lock*.<id>` | da conta |
 | Última validação da sessão offline | AsyncStorage, `livo.auth.lastValidatedAt.<id>` | da conta |
 | Sessão do Supabase | AsyncStorage | da conta |
+| Configuração dos lembretes de adesão | AsyncStorage, `livo.adherence-reminders.v1.<id>` | da conta |
+| Lembretes de adesão agendados e já mostrados | notificações do sistema, id `adherence-reminder:<id>:<data>` | da conta |
 | Aparência | AsyncStorage, `livo.preferencias.v1` | do aparelho |
 
 **Apagar dados deste aparelho**, em Configurações, apaga tudo da tabela, menos a Aparência,
@@ -98,6 +100,9 @@ existe no aparelho: registros na fila, pendências de outras contas, a crise em 
 rascunho. Se houver qualquer um, avisa e oferece sincronizar, então nada some sem aviso. O
 que já foi sincronizado continua no servidor. Excluir a conta, apagando também o servidor,
 está na #146.
+
+Os lembretes de adesão agendados e os que já estão na bandeja são cancelados ao apagar e
+também ao sair da conta, então uma conta nunca recebe lembrete de outra.
 
 Quem guardar um dado novo no aparelho atualiza esta tabela e o `apagarDadosDoAparelho`, em
 `services/deviceWipe.ts`.
@@ -255,6 +260,8 @@ Alguns comportamentos que não aparecem no nome:
   largura da fileira (DS15). Tem `accessibilityRole="radiogroup"`, e cada opção é `radio`
   com `checked`. Aceita `renderSample`, uma amostra acima do rótulo, como o "A" de cada
   tamanho na tela de Aparência. O texto quebra linha e a opção cresce, sem cortar.
+- `Chip` selecionável aceita `accessibilityLabel`, para o nome falado ser mais completo que o
+  rótulo curto, como "Segunda-feira" no chip "Seg" dos lembretes.
 - `SwitchRow` é o interruptor em cartão: título, descrição e o `Switch` nas cores dos
   tokens. O título vira o nome falado e a descrição vira a dica. A Segurança e a Aparência
   usam.
@@ -471,6 +478,7 @@ sistema, permanece como trabalho futuro.
 | `/settings` | `features/settings/SettingsScreen` |
 | `/settings/password` | `features/settings/ChangePasswordScreen` |
 | `/settings/privacy` | `features/settings/PrivacyPolicyScreen`. O item só aparece quando todas as seções de `constants/privacyPolicy.ts` têm texto, que o time escreve |
+| `/reminders` | `features/reminders/RemindersScreen` |
 
 "Fale com a equipe" fica com "Em breve" enquanto `EMAIL_DA_EQUIPE`, em `constants/contact.ts`, for `null`.
 

@@ -12,6 +12,7 @@ export interface ChipProps {
   selected?: boolean;
   onPress?: () => void;
   onRemove?: () => void;
+  accessibilityLabel?: string;
   className?: string;
 }
 
@@ -23,6 +24,7 @@ export default function Chip({
   selected,
   onPress,
   onRemove,
+  accessibilityLabel,
   className = '',
 }: ChipProps) {
   const activeColor = useToneColor(tone);
@@ -66,7 +68,7 @@ export default function Chip({
       <Pressable
         accessibilityRole={selectable ? 'checkbox' : 'button'}
         accessibilityState={selectable ? { checked: selected } : undefined}
-        accessibilityLabel={label}
+        accessibilityLabel={accessibilityLabel ?? label}
         onPress={onPress}
         className={`${base} px-3 active:opacity-80`}
       >

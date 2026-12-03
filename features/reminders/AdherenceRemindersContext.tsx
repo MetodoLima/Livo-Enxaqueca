@@ -236,7 +236,8 @@ export function AdherenceRemindersProvider({ children }: { children: ReactNode }
   );
 
   const nativeSupported = isNativeNotificationsAvailable();
-  const permissionBlocked = nativeSupported && permissionAttempted && !permissionGranted;
+  const permissionBlocked =
+    nativeSupported && ready && (permissionAttempted || settings.enabled) && !permissionGranted;
 
   const value = useMemo<AdherenceRemindersContextValue>(
     () => ({
