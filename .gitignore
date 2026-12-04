@@ -51,3 +51,6 @@ venv/
 env/
 CLAUDE.md
 
+# Benchmarks do LLM local: resultados das execuções e o YADB baixado pelo script.
+benchmarks/output/
+benchmarks/scripts/ferramentas/

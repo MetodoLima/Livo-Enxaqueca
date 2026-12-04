@@ -1,0 +1,25 @@
+{
+  "intensidade_dor": 8,
+  "localizacao": "atras_olhos",
+  "lado": "bilateral",
+  "qualidade_dor": [],
+  "sintomas_associados": {
+    "nausea": false,
+    "vomito": true,
+    "fotofobia": false,
+    "fonofobia": true,
+    "aura": true,
+    "tontura": false,
+    "outros": []
+  },
+  "inicio_estimado": "<1h",
+  "medicamentos_tomados": [
+    "sumatriptano",
+    "Neosaldina"
+  ],
+  "fatores_desencadeantes": [
+    "estresse"
+  ],
+  "nivel_incapacidade": "severo",
+  "resumo": "Dor atrás dos olhos há menos de uma hora após aura, com fonofobia e vômito; sumatriptano e Neosaldina."
+}

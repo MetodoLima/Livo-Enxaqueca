@@ -1,0 +1,22 @@
+{
+  "intensidade_dor": 8,
+  "localizacao": "atras_olhos",
+  "lado": "bilateral",
+  "qualidade_dor": [],
+  "sintomas_associados": {
+    "nausea": false,
+    "vomito": false,
+    "fotofobia": false,
+    "fonofobia": false,
+    "aura": true,
+    "tontura": false,
+    "outros": []
+  },
+  "inicio_estimado": null,
+  "medicamentos_tomados": [
+    "sumatriptano"
+  ],
+  "fatores_desencadeantes": [],
+  "nivel_incapacidade": "severo",
+  "resumo": null
+}

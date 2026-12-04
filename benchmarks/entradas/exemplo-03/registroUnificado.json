@@ -1,0 +1,26 @@
+{
+  "intensidade_dor": 3,
+  "localizacao": "frontal",
+  "lado": null,
+  "qualidade_dor": [
+    "pressão"
+  ],
+  "sintomas_associados": {
+    "nausea": false,
+    "vomito": false,
+    "fotofobia": false,
+    "fonofobia": false,
+    "aura": false,
+    "tontura": true,
+    "outros": []
+  },
+  "inicio_estimado": ">4h",
+  "medicamentos_tomados": [
+    "nenhum"
+  ],
+  "fatores_desencadeantes": [
+    "pouca água"
+  ],
+  "nivel_incapacidade": "leve",
+  "resumo": "Dor frontal fraca em pressão desde ontem à noite, com tontura; sem medicação."
+}

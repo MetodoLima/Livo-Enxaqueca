@@ -1,0 +1,20 @@
+{
+  "intensidade_dor": 6,
+  "localizacao": "temporal",
+  "lado": "direito",
+  "qualidade_dor": [],
+  "sintomas_associados": {
+    "nausea": true,
+    "vomito": false,
+    "fotofobia": false,
+    "fonofobia": false,
+    "aura": false,
+    "tontura": false,
+    "outros": []
+  },
+  "inicio_estimado": null,
+  "medicamentos_tomados": [],
+  "fatores_desencadeantes": [],
+  "nivel_incapacidade": "moderado",
+  "resumo": null
+}

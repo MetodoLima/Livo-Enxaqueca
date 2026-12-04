@@ -1,5 +1,7 @@
 import type { MigraineRecord, MigraineStructured } from './api';
 import { createRunFolder, saveRunJson, saveRunText } from './onDeviceDiagnostics';
+import { lerConfiguracaoLlm } from './onDeviceExperiment';
+import { formatarTamanho } from './onDeviceModels';
 
 // Espelha o padrão defensivo de hooks/useAudioRecorder.ts: em web (`npm run web`) ou
 // Expo Go, esses módulos nativos não existem, então isolamos os requires para não
@@ -22,6 +24,7 @@ export const onDeviceAvailable = !!(_stt && _llm);
 export const sttAvailable = !!_stt;
 
 export const STT_MODEL_SIZE_LABEL = '~466MB';
+const STT_MODEL_BYTES = 487_601_967;
 
 export type OnDeviceStage =
   | 'downloading-stt'
@@ -30,8 +33,25 @@ export type OnDeviceStage =
   | 'transcribing'
   | 'extracting';
 
-// Tamanho combinado aproximado dos dois modelos (Whisper Small + Spark-X2.6 Q4_K_M).
-export const MODELS_TOTAL_SIZE_LABEL = '~1,56GB';
+// Textos da interface que mudam com o modelo de linguagem configurado. Se o
+// experimento.json for inválido, o erro aparece ao processar; aqui cai num texto genérico.
+export function llmModelLabel(): string {
+  try {
+    const { modelo } = lerConfiguracaoLlm();
+    return `${modelo.nome}, ${formatarTamanho(modelo.tamanhoBytes)}`;
+  } catch {
+    return 'modelo configurado';
+  }
+}
+
+// Tamanho combinado aproximado dos dois modelos (Whisper Small + modelo de linguagem).
+export function modelsTotalSizeLabel(): string {
+  try {
+    return formatarTamanho(STT_MODEL_BYTES + lerConfiguracaoLlm().modelo.tamanhoBytes);
+  } catch {
+    return 'mais de 1GB';
+  }
+}
 
 // runFolder é a pasta em Download/Livo com os artefatos desta execução; a tela grava
 // nela o registro após a mesclagem (ver saveMergedReport em hooks/useCrisisAiComplement.ts).
@@ -42,7 +62,11 @@ export interface OnDeviceResult {
 
 export function areModelsDownloaded(): boolean {
   if (!_stt || !_llm) return false;
-  return _stt.isModelDownloaded() && _llm.isModelDownloaded();
+  try {
+    return _stt.isModelDownloaded() && _llm.isModelDownloaded();
+  } catch {
+    return false;
+  }
 }
 
 export async function ensureModelsDownloaded(
@@ -53,9 +77,10 @@ export async function ensureModelsDownloaded(
     onStage?.('downloading-stt', 0);
     await _stt.downloadModel((fraction) => onStage?.('downloading-stt', fraction));
   }
-  if (!_llm.isModelDownloaded()) {
+  const config = lerConfiguracaoLlm();
+  if (!_llm.isModelDownloaded(config)) {
     onStage?.('downloading-llm', 0);
-    await _llm.downloadModel((fraction) => onStage?.('downloading-llm', fraction));
+    await _llm.downloadModel((fraction) => onStage?.('downloading-llm', fraction), config);
   }
 }
 
@@ -66,8 +91,9 @@ export async function transcribeAndComplement(
 ): Promise<OnDeviceResult> {
   if (!_stt || !_llm) throw new Error('Módulos on-device indisponíveis neste build.');
 
-  const runFolder = createRunFolder(_llm.MODEL_NAME);
-  await saveRunJson(runFolder, 'relatorio_preenchido.json', preFilled);
+  const config = lerConfiguracaoLlm();
+  const runFolder = createRunFolder(_llm.nomeDoModelo(config.modelo));
+  // await saveRunJson(runFolder, 'relatorio_preenchido.json', preFilled);
 
   onStage?.('loading');
   await _stt.loadModel();
@@ -79,14 +105,14 @@ export async function transcribeAndComplement(
   } finally {
     await _stt.unloadModel();
   }
-  await saveRunText(runFolder, 'whisper.txt', transcript);
+  // await saveRunText(runFolder, 'whisper.txt', transcript);
 
   onStage?.('loading');
-  await _llm.loadModel();
+  await _llm.loadModel(config);
 
   try {
     onStage?.('extracting');
-    const structured = await _llm.extractStructuredFromText(transcript, preFilled, runFolder);
+    const structured = await _llm.extractStructuredFromText(transcript, preFilled, runFolder, config);
     return { record: { timestamp: new Date().toISOString(), transcript, structured }, runFolder };
   } finally {
     await _llm.unloadModel();
@@ -100,15 +126,16 @@ export async function complementFromTextOnDevice(
 ): Promise<OnDeviceResult> {
   if (!_llm) throw new Error('Módulo on-device indisponível neste build.');
 
-  const runFolder = createRunFolder(_llm.MODEL_NAME);
-  await saveRunJson(runFolder, 'relatorio_preenchido.json', preFilled);
-  await saveRunText(runFolder, 'texto_digitado.txt', text);
+  const config = lerConfiguracaoLlm();
+  const runFolder = createRunFolder(_llm.nomeDoModelo(config.modelo));
+  // await saveRunJson(runFolder, 'relatorio_preenchido.json', preFilled);
+  // await saveRunText(runFolder, 'texto_digitado.txt', text);
 
   onStage?.('loading');
-  await _llm.loadModel();
+  await _llm.loadModel(config);
   try {
     onStage?.('extracting');
-    const structured = await _llm.extractStructuredFromText(text, preFilled, runFolder);
+    const structured = await _llm.extractStructuredFromText(text, preFilled, runFolder, config);
     return { record: { timestamp: new Date().toISOString(), transcript: text, structured }, runFolder };
   } finally {
     await _llm.unloadModel();

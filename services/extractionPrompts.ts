@@ -4,6 +4,8 @@ import type { MigraineStructured } from './api';
 // Prompts do Apêndice A do documento de avaliação: A.2 (padrão), A.3 (intermediário)
 // e A.4 (simples).
 export type PromptVariant = 'A.2' | 'A.3' | 'A.4';
+export const PROMPT_VARIANTS: readonly PromptVariant[] = ['A.2', 'A.3', 'A.4'];
+export const PROMPT_PADRAO: PromptVariant = 'A.2';
 
 const FORM_MEDICATION_IDS = MEDICATIONS.map(({ id }) => id).join('", "');
 

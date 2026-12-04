@@ -7,7 +7,8 @@ import {
   areModelsDownloaded,
   complementFromTextOnDevice,
   ensureModelsDownloaded,
-  MODELS_TOTAL_SIZE_LABEL,
+  llmModelLabel,
+  modelsTotalSizeLabel,
   onDeviceAvailable,
   transcribeAndComplement,
   type OnDeviceStage,
@@ -16,7 +17,7 @@ import { saveRunJson } from '@/services/onDeviceDiagnostics';
 
 const STAGE_LABELS: Record<OnDeviceStage, string> = {
   'downloading-stt': 'Baixando modelo de voz (Whisper Small, ~466MB)',
-  'downloading-llm': 'Baixando modelo de linguagem (Spark-X2.6 1.7B, ~1,09GB)',
+  'downloading-llm': 'Baixando modelo de linguagem',
   loading: 'Carregando modelos na memória...',
   transcribing: 'Transcrevendo áudio...',
   extracting: 'Extraindo dados estruturados...',
@@ -51,7 +52,7 @@ export function useCrisisAiComplement() {
     }
     Alert.alert(
       'Baixar modelos locais?',
-      `A IA local baixa dois modelos (${MODELS_TOTAL_SIZE_LABEL}) na primeira vez que for usada. Isso pode demorar e consumir dados móveis.`,
+      `A IA local baixa dois modelos (${modelsTotalSizeLabel()}) na primeira vez que for usada. Isso pode demorar e consumir dados móveis.`,
       [
         { text: 'Cancelar', style: 'cancel' },
         { text: 'Ativar', onPress: () => setUseLocalAi(true) },
@@ -62,7 +63,9 @@ export function useCrisisAiComplement() {
   const onStage = (s: OnDeviceStage, progress?: number) => {
     const isDownload = s === 'downloading-stt' || s === 'downloading-llm';
     setDownloadProgress(isDownload ? progress ?? 0 : null);
-    setStageLabel(isDownload ? `${STAGE_LABELS[s]}... ${Math.round((progress ?? 0) * 100)}%` : STAGE_LABELS[s]);
+    // O rótulo do download do LLM traz nome e tamanho do modelo configurado.
+    const label = s === 'downloading-llm' ? `${STAGE_LABELS[s]} (${llmModelLabel()})` : STAGE_LABELS[s];
+    setStageLabel(isDownload ? `${label}... ${Math.round((progress ?? 0) * 100)}%` : label);
   };
 
   const ensureLocalModelsReady = async (): Promise<void> => {

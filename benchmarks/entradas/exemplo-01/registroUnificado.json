@@ -1,0 +1,20 @@
+{
+  "intensidade_dor": 6,
+  "localizacao": "temporal",
+  "lado": "direito",
+  "qualidade_dor": ["latejante"],
+  "sintomas_associados": {
+    "nausea": true,
+    "vomito": false,
+    "fotofobia": true,
+    "fonofobia": false,
+    "aura": false,
+    "tontura": false,
+    "outros": []
+  },
+  "inicio_estimado": "1-4h",
+  "medicamentos_tomados": ["ibuprofeno"],
+  "fatores_desencadeantes": ["dormir pouco"],
+  "nivel_incapacidade": "moderado",
+  "resumo": "Dor latejante temporal direita há cerca de duas horas, com náusea e fotofobia; ibuprofeno sem efeito."
+}

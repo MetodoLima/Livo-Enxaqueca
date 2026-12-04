@@ -1,0 +1,23 @@
+{
+  "intensidade_dor": 5,
+  "localizacao": "occipital",
+  "lado": "esquerdo",
+  "qualidade_dor": [],
+  "sintomas_associados": {
+    "nausea": true,
+    "vomito": false,
+    "fotofobia": true,
+    "fonofobia": false,
+    "aura": false,
+    "tontura": false,
+    "outros": []
+  },
+  "inicio_estimado": null,
+  "medicamentos_tomados": [
+    "paracetamol",
+    "Cefaliv"
+  ],
+  "fatores_desencadeantes": [],
+  "nivel_incapacidade": "moderado",
+  "resumo": null
+}

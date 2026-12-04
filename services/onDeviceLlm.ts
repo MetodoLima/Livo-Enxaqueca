@@ -9,44 +9,42 @@ import {
   startRuntimeMetrics,
   stopRuntimeMetrics,
 } from './onDeviceDiagnostics';
-import { buildExtractionMessages, type PromptVariant } from './extractionPrompts';
+import { buildExtractionMessages } from './extractionPrompts';
+import { lerConfiguracaoLlm, type ConfiguracaoLlm } from './onDeviceExperiment';
+import type { ModeloLocal } from './onDeviceModels';
 
-// Configuração anterior: Gemma 3 1B Instruct Q4_K_M (~770MB).
-// const MODEL_URL =
-//   'https://huggingface.co/bartowski/google_gemma-3-1b-it-GGUF/resolve/main/google_gemma-3-1b-it-Q4_K_M.gguf';
-// const MODEL_FILENAME = 'google_gemma-3-1b-it-Q4_K_M.gguf';
-
-// Configuração anterior: LFM3 1.7B Q4_K_M (~1,1GB), publicado pela Liquid AI.
-// const MODEL_URL =
-//   'https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/resolve/main/LFM3-1.7B-Q4_K_M.gguf';
-// const MODEL_FILENAME = 'LFM3-1.7B-Q4_K_M.gguf';
-
-// Modelo ativo para teste: Spark-X2.6 1.7B Q4_K_M (~1,09GB).
-const MODEL_URL =
-  'https://huggingface.co/bartowski/Spark-X2.6-1.7B-GGUF/resolve/main/Spark-X2.6-1.7B-Q4_K_M.gguf';
-const MODEL_FILENAME: string = 'Spark-X2.6-1.7B-Q4_K_M.gguf';
-
+// O modelo, o prompt e os parâmetros vêm de lerConfiguracaoLlm() (services/onDeviceExperiment.ts),
+// a partir do catálogo em services/onDeviceModels.ts.
 const modelsDir = new Directory(Paths.document, 'models');
-const modelFile = new File(modelsDir, MODEL_FILENAME);
-export const MODEL_NAME = MODEL_FILENAME.replace('.gguf', '');
+
+function arquivoDoModelo(modelo: ModeloLocal): File {
+  return new File(modelsDir, modelo.arquivo);
+}
+
+// Nome usado na pasta da execução e no arquivo da resposta bruta.
+export function nomeDoModelo(modelo: ModeloLocal): string {
+  return modelo.arquivo.replace(/\.gguf$/i, '');
+}
 
 let context: LlamaContext | null = null;
+let arquivoCarregado: string | null = null;
 
-// Prompt usado quando a chamada não informa outro (ver services/extractionPrompts.ts).
-export const DEFAULT_PROMPT_VARIANT: PromptVariant = 'A.2';
-
-export function isModelDownloaded(): boolean {
-  return modelFile.exists;
+export function isModelDownloaded(config: ConfiguracaoLlm = lerConfiguracaoLlm()): boolean {
+  return arquivoDoModelo(config.modelo).exists;
 }
 
 // A API nova (File.downloadFileAsync) não expõe progresso; usamos a legacy
 // (createDownloadResumable) só para o download, que reporta bytes escritos/esperados.
-export async function downloadModel(onProgress?: (fraction: number) => void): Promise<void> {
+export async function downloadModel(
+  onProgress?: (fraction: number) => void,
+  config: ConfiguracaoLlm = lerConfiguracaoLlm(),
+): Promise<void> {
   if (!modelsDir.exists) {
     modelsDir.create({ intermediates: true });
   }
 
-  const resumable = createDownloadResumable(MODEL_URL, modelFile.uri, {}, ({ totalBytesWritten, totalBytesExpectedToWrite }) => {
+  const destino = arquivoDoModelo(config.modelo).uri;
+  const resumable = createDownloadResumable(config.modelo.url, destino, {}, ({ totalBytesWritten, totalBytesExpectedToWrite }) => {
     if (totalBytesExpectedToWrite > 0) {
       onProgress?.(totalBytesWritten / totalBytesExpectedToWrite);
     }
@@ -54,20 +52,19 @@ export async function downloadModel(onProgress?: (fraction: number) => void): Pr
   await resumable.downloadAsync();
 }
 
-export async function loadModel(): Promise<void> {
-  if (context) return;
-  if (!isModelDownloaded()) {
+export async function loadModel(config: ConfiguracaoLlm = lerConfiguracaoLlm()): Promise<void> {
+  const arquivo = arquivoDoModelo(config.modelo);
+  if (context && arquivoCarregado === arquivo.uri) return;
+  if (context) await unloadModel();
+  if (!arquivo.exists) {
     throw new Error('Modelo não baixado. Chame downloadModel() primeiro.');
   }
 
+  const { n_ctx, n_gpu_layers, use_mlock } = config.parametros;
   // A medição de recursos começa quando o LLM sobe; o Whisper já foi liberado antes.
   await startRuntimeMetrics('carregamento');
-  context = await initLlama({
-    model: modelFile.uri,
-    use_mlock: true,
-    n_ctx: 2048,
-    n_gpu_layers: 99, // ignorado sem GPU/OpenCL compatível; llama.rn cai para CPU
-  });
+  context = await initLlama({ model: arquivo.uri, use_mlock, n_ctx, n_gpu_layers });
+  arquivoCarregado = arquivo.uri;
 }
 
 export async function unloadModel(): Promise<void> {
@@ -75,11 +72,8 @@ export async function unloadModel(): Promise<void> {
   await stopRuntimeMetrics();
   await context?.release();
   context = null;
+  arquivoCarregado = null;
 }
-
-// Tokens de parada usados pelo Gemma. O LFM3 encerra pela marca de fim registrada
-// no próprio GGUF, portanto esta configuração fica desativada enquanto ele estiver ativo.
-// const STOP_WORDS = ['<end_of_turn>', '<eos>'];
 
 // Modelos pequenos (1B) seguem instrução implícita muito pior que modelos maiores —
 // por isso o prompt é explícito sobre a política de extração (não deduzir o que não
@@ -270,36 +264,42 @@ export async function extractStructuredFromText(
   relato: string,
   registro: MigraineStructured,
   runFolder: string,
-  promptVariant: PromptVariant = DEFAULT_PROMPT_VARIANT,
+  config: ConfiguracaoLlm = lerConfiguracaoLlm(),
 ): Promise<MigraineStructured> {
   if (!context) {
     throw new Error('Modelo on-device não carregado. Chame loadModel() primeiro.');
   }
 
-  const messages = buildExtractionMessages(promptVariant, registro, relato);
-  await saveRunJson(runFolder, 'entrada_modelo.json', { prompt: promptVariant, messages });
+  const { n_ctx, n_gpu_layers, use_mlock, ...geracao } = config.parametros;
 
-  const isTucano2b4 = MODEL_FILENAME === 'tucano-2b4-instruct-q4_k_m.gguf';
-  await markRuntimeMetrics('inferencia');
-  const result = await context.completion({
-    ...(isTucano2b4
-      ? { prompt: `<instruction>${messages.map(({ content }) => content).join('\n\n')}</instruction>` }
-      : { messages }),
-    n_predict: 512,
-    ...(MODEL_FILENAME.startsWith('Spark-X2.6-1.7B-') ? { enable_thinking: false } : {}),
-    temperature: 0,
-    top_k: 50,
-    penalty_repeat: 1.1,
-    // Configuração do Gemma:
-    // stop: STOP_WORDS,
+  // Configuração efetivamente usada (prompt + modelo + parâmetros), já com os padrões do
+  // catálogo aplicados aos parâmetros que o experimento não definiu.
+  await saveRunJson(runFolder, 'configuracao.json', {
+    experimento: config.experimento,
+    prompt: config.prompt,
+    modelo: {
+      id: config.modeloId,
+      nome: config.modelo.nome,
+      arquivo: config.modelo.arquivo,
+      url: config.modelo.url,
+    },
+    parametros: config.parametros,
   });
+
+  const messages = buildExtractionMessages(config.prompt, registro, relato);
+  // await saveRunJson(runFolder, 'entrada_modelo.json', { messages });
+
+  await markRuntimeMetrics('inferencia');
+  const result = await context.completion({ messages, ...geracao });
 
   const recursos = await stopRuntimeMetrics();
 
   // Resposta bruta em .txt: permite ver quando o modelo não gerou um JSON válido.
-  await saveRunText(runFolder, `${MODEL_NAME}.txt`, result.text);
+  await saveRunText(runFolder, `${nomeDoModelo(config.modelo)}.txt`, result.text);
   await saveRunJson(runFolder, 'metricas.json', {
-    prompt: promptVariant,
+    experimento: config.experimento,
+    prompt: config.prompt,
+    modelo: config.modeloId,
     latencia_decode_ms: result.timings.predicted_ms,
     vazao_tokens_por_segundo: result.timings.predicted_per_second,
     timings: result.timings,
