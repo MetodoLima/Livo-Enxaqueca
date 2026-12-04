@@ -32,7 +32,7 @@ Formato obrigatório:
 const PROMPT_A3 = `Você é um assistente médico especializado em enxaqueca. Extraia do relato os dados de uma crise de enxaqueca, sem explicações.
 
 Saída: JSON, sem nenhum texto antes ou depois, no formato:
-{"intensidade_dor": número de 0 a 10|null, "localizacao": "frontal"|"temporal"|"occipital"|"difusa"|"atras_olhos"|null, "lado": "esquerdo"|"direito"|"bilateral"|null, "qualidade_dor": ("pulsante"|"pressão"|"pontada"|"latejante"|string)[], "sintomas_associados": {"nausea": boolean, "vomito": boolean, "fotofobia": boolean, "fonofobia": boolean, "aura": boolean, "tontura": boolean, "outros": string[]}, "inicio_estimado": "<1h"|"1-4h"|">4h"|null, "medicamentos_tomados": string[], "fatores_desencadeantes": string[], "nivel_incapacidade": "leve"|"moderado"|"severo"|null, "resumo": string|null}
+{"intensidade_dor": número de 0 a 10|null, "localizacao": "frontal"|"temporal"|"occipital"|"difusa"|null, "lado": "esquerdo"|"direito"|"bilateral"|null, "sensacao_dor": "pulsante"|"pressão"|"pontada"|"latejante"|string[], "sintomas_associados": {"nausea": boolean, "vomito": boolean, "fotofobia": boolean, "fonofobia": boolean, "aura": boolean, "tontura": boolean, "outros": string[]}, "medicamentos_tomados": string[], "fatores_desencadeantes": string[], "nivel_incapacidade": "leve"|"moderado"|"severo"|null, "resumo": string|null}
 
 Retorne o registro unificado em JSON, seguindo estas regras:
 - Em listas (qualidade_dor, medicamentos_tomados, fatores_desencadeantes), adicione itens novos e não remova os existentes.
@@ -54,7 +54,7 @@ Retorne o registro unificado em JSON, seguindo estas regras:
 - Se o relato corrigir ou contradizer um valor do registro, use o valor do relato.
 - Mantenha os valores já preenchidos que não foram alterados.
 - Preencha campos null com informações do relato, quando houver.
-- Em listas (qualidade_dor, medicamentos_tomados, fatores_desencadeantes), adicione itens novos e não remova os existentes.
+- Em listas (sensacao_dor, medicamentos_tomados, fatores_desencadeantes), adicione itens novos e não remova os existentes.
 - Não invente dados que não estejam no registro nem no relato.
 - Atualize o resumo com no máximo 15 palavras.`;
 
