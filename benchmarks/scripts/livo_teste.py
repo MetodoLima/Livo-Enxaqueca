@@ -149,12 +149,27 @@ class No:
         return (self.x1 + self.x2) // 2, (self.y1 + self.y2) // 2
 
 
+YADB_PRONTO = False  # vira True em preparar_yadb()
+
+
+def _ler_xml() -> str:
+    """XML da árvore de acessibilidade. Usa o "-layout" do YADB (~0,4 s); se ele não estiver
+    pronto ou falhar, cai no "uiautomator dump" (~2,2 s)."""
+    if YADB_PRONTO:
+        xml = shell(f'{YADB} -layout /data/local/tmp/livo_ui.xml >/dev/null && cat /data/local/tmp/livo_ui.xml')
+        if xml.lstrip().startswith('<?xml'):
+            return xml
+    saida = shell('uiautomator dump /sdcard/livo_ui.xml')
+    if 'dumped' in saida:
+        return adb('exec-out', 'cat', '/sdcard/livo_ui.xml')
+    return ''
+
+
 def ler_tela() -> list[No]:
-    """Lê a árvore de acessibilidade da tela atual (uiautomator dump)."""
+    """Lê a árvore de acessibilidade da tela atual."""
     for _ in range(4):
-        saida = shell('uiautomator dump /sdcard/livo_ui.xml')
-        if 'dumped' in saida:
-            xml = adb('exec-out', 'cat', '/sdcard/livo_ui.xml')
+        xml = _ler_xml()
+        if xml:
             nos = []
             for elemento in ET.fromstring(xml).iter('node'):
                 numeros = [int(n) for n in re.findall(r'\d+', elemento.get('bounds', ''))]
@@ -168,8 +183,8 @@ def ler_tela() -> list[No]:
                     focado=elemento.get('focused') == 'true',
                 ))
             return nos
-        time.sleep(1)
-    raise FalhaNoTeste('Não foi possível ler a tela (uiautomator dump).')
+        time.sleep(0.5)
+    raise FalhaNoTeste('Não foi possível ler a tela.')
 
 
 def achar(nos: list[No], rotulo: str, prefixo: bool = False) -> No | None:
@@ -193,13 +208,16 @@ def rolar(nos: list[No], para_baixo: bool = True) -> None:
     x = (raiz.x1 + raiz.x2) // 2
     alto, baixo = raiz.y1 + (raiz.y2 - raiz.y1) * 3 // 10, raiz.y1 + (raiz.y2 - raiz.y1) * 7 // 10
     inicio, fim = (baixo, alto) if para_baixo else (alto, baixo)
-    shell(f'input swipe {x} {inicio} {x} {fim} 400')
-    time.sleep(1)
+    shell(f'input swipe {x} {inicio} {x} {fim} 300')
+    time.sleep(0.4)
 
 
 # Altura mínima para considerar visível um elemento achado com rolagem: perto da barra de
 # abas, um botão pode aparecer na árvore com só alguns pixels, e o toque não o aciona.
 ALTURA_VISIVEL = 60
+
+
+INTERVALO = 0.3  # entre leituras de tela enquanto espera algo aparecer ou sumir
 
 
 def esperar(rotulo: str, timeout: float = 20, prefixo: bool = False, rolando: bool = False) -> No:
@@ -216,7 +234,7 @@ def esperar(rotulo: str, timeout: float = 20, prefixo: bool = False, rolando: bo
             rolar(nos)
             rolagens += 1
         else:
-            time.sleep(1)
+            time.sleep(INTERVALO)
 
 
 def esperar_sumir(rotulo: str, timeout: float = 30) -> None:
@@ -224,12 +242,28 @@ def esperar_sumir(rotulo: str, timeout: float = 30) -> None:
     while achar(ler_tela(), rotulo):
         if time.time() > limite:
             raise FalhaNoTeste(f'Elemento "{rotulo}" continua na tela.')
-        time.sleep(1)
+        time.sleep(INTERVALO)
 
 
 def tocar_rotulo(rotulo: str, timeout: float = 20, rolando: bool = False) -> None:
     tocar(esperar(rotulo, timeout=timeout, rolando=rolando))
-    time.sleep(1)
+
+
+def tocar_varios(rotulos: list[str]) -> None:
+    """Toca vários elementos da mesma tela com uma só leitura; rola só se faltar algum."""
+    faltando = list(rotulos)
+    for _ in range(4):
+        nos = ler_tela()
+        for rotulo in list(faltando):
+            no = achar(nos, rotulo)
+            if no and no.y2 - no.y1 >= ALTURA_VISIVEL:
+                tocar(no)
+                time.sleep(0.15)
+                faltando.remove(rotulo)
+        if not faltando:
+            return
+        rolar(nos)
+    raise FalhaNoTeste(f'Não encontrei na tela: {", ".join(faltando)}.')
 
 
 def aspas(texto: str) -> str:
@@ -252,6 +286,8 @@ def preparar_yadb() -> str:
         YADB_LOCAL.unlink()
         raise FalhaNoTeste('O YADB baixado não confere com o SHA-256 da release v1.1.3; o arquivo foi apagado.')
     adb('push', str(YADB_LOCAL), YADB_CELULAR)
+    global YADB_PRONTO
+    YADB_PRONTO = True
     return yadb('-readClipboard').rstrip('\n')
 
 
@@ -267,7 +303,6 @@ def digitar(texto: str) -> None:
     saida = yadb('-keyboard', texto)
     if 'Copy text:true' not in saida:
         raise FalhaNoTeste(f'O YADB não conseguiu colar o texto: {saida.strip()}')
-    time.sleep(0.5)
 
 
 # ------------------------------------------------------------------- preparação
@@ -376,7 +411,7 @@ def ir_para_aba_crise() -> list[No]:
     if not aba:
         raise FalhaNoTeste('Não encontrei a aba da crise.')
     tocar(aba)
-    time.sleep(2)
+    time.sleep(0.5)
     return ler_tela()
 
 
@@ -400,18 +435,42 @@ def finalizar_crise() -> None:
         if achar(nos, 'Crise registrada', prefixo=True) or achar(nos, 'Registrar uma nova crise'):
             log('Crise finalizada.')
             return
-        time.sleep(1)
+        time.sleep(INTERVALO)
     raise FalhaNoTeste('A crise não foi finalizada: nem "Crise registrada" nem o estado sem crise apareceram.')
 
 
-def abrir_formulario_limpo() -> None:
-    """Abre o formulário e descarta um rascunho anterior, se houver."""
+def passo_atual(nos: list[No]) -> int | None:
+    no = achar(nos, 'Passo ', prefixo=True)
+    numero = re.match(r'Passo (\d)', no.descricao or no.texto) if no else None
+    return int(numero.group(1)) if numero else None
+
+
+def esperar_passo(passo: int, timeout: float = 15) -> list[No]:
+    limite = time.time() + timeout
+    while True:
+        nos = ler_tela()
+        if passo_atual(nos) == passo:
+            return nos
+        if time.time() > limite:
+            raise FalhaNoTeste(f'O formulário não chegou ao passo {passo}.')
+        time.sleep(INTERVALO)
+
+
+def abrir_formulario_limpo() -> list[No]:
+    """Abre o formulário. Se ele abrir fora do passo 1 (rascunho de um teste interrompido),
+    sai sem salvar e abre de novo."""
     tocar_rotulo('Registrar uma nova crise')
-    esperar('Fechar registro de crise')
+    limite = time.time() + 15
+    while (passo := passo_atual(nos := ler_tela())) is None:
+        if time.time() > limite:
+            raise FalhaNoTeste('O formulário de crise não abriu.')
+        time.sleep(INTERVALO)
+    if passo == 1:
+        return nos
     tocar_rotulo('Fechar registro de crise')
     tocar_rotulo('Sair sem salvar os dados')
     tocar_rotulo('Registrar uma nova crise')
-    esperar('Passo 1 de 5', prefixo=True)
+    return esperar_passo(1)
 
 
 def fechar_teclado() -> None:
@@ -419,68 +478,73 @@ def fechar_teclado() -> None:
     tela, e o toque em "Avançar" cairia numa tecla."""
     if 'mInputShown=true' in shell('dumpsys input_method'):
         shell('input keyevent KEYCODE_BACK')
-        time.sleep(1)
+        time.sleep(0.5)
 
 
-def avancar(passo: int) -> None:
+def avancar(nos: list[No], proximo: int | None) -> list[No]:
+    """Toca em "Avançar" (posição tirada da última leitura) e espera o próximo passo."""
     fechar_teclado()
-    tocar_rotulo('Avançar')
-    esperar(f'Passo {passo + 1} de 5', prefixo=True)
+    botao = achar(nos, 'Avançar') or esperar('Avançar')
+    tocar(botao)
+    return esperar_passo(proximo) if proximo else []
 
 
-def fechar_ajuda_se_aberta() -> None:
-    nos = ler_tela()
-    botao = achar(nos, 'Entendi, fechar ajuda')
-    if botao:
-        tocar(botao)
-        time.sleep(1)
-
-
-def preencher_intensidade(valor: int) -> None:
-    fechar_ajuda_se_aberta()
-    escala = esperar('Nível da dor', prefixo=True)  # a descrição inclui o valor atual
+def preencher_intensidade(nos: list[No], valor: int) -> list[No]:
+    ajuda = achar(nos, 'Entendi, fechar ajuda')
+    if ajuda:
+        tocar(ajuda)
+        nos = esperar_passo(2)
+    escala = achar(nos, 'Nível da dor', prefixo=True) or esperar('Nível da dor', prefixo=True)
     linha = (escala.y2 - escala.y1) / 11
-    y = int(escala.y1 + (10 - valor + 0.5) * linha)
-    shell(f'input tap {escala.centro[0]} {y}')
-    time.sleep(1)
-
-
-def marcar(rotulo: str) -> None:
-    tocar_rotulo(rotulo, rolando=True)
+    shell(f'input tap {escala.centro[0]} {int(escala.y1 + (10 - valor + 0.5) * linha)}')
+    # A descrição da escala passa a trazer o valor; só então "Avançar" fica habilitado.
+    limite = time.time() + 5
+    while True:
+        nos = ler_tela()
+        escala = achar(nos, 'Nível da dor', prefixo=True)
+        if escala and escala.descricao.startswith(f'Nível da dor, {valor}'):
+            return nos
+        if time.time() > limite:
+            raise FalhaNoTeste(f'A escala de dor não ficou em {valor}.')
+        time.sleep(INTERVALO)
 
 
 def preencher_formulario(registro: dict) -> None:
     log('Criando nova crise e preenchendo o formulário...')
-    abrir_formulario_limpo()
-    avancar(1)  # horário: mantém "agora"
+    inicio = time.time()
+    nos = abrir_formulario_limpo()
+    nos = avancar(nos, 2)  # horário: mantém "agora"
 
-    preencher_intensidade(registro['intensidade_dor'])
-    avancar(2)
+    nos = preencher_intensidade(nos, registro['intensidade_dor'])
+    nos = avancar(nos, 3)
 
     if registro.get('localizacao'):
-        marcar(LOCAIS[registro['localizacao']])
+        tocar_varios([LOCAIS[registro['localizacao']]])
         if registro.get('lado'):
-            marcar(LADOS[registro['lado']])
-    avancar(3)
+            tocar_rotulo(LADOS[registro['lado']], rolando=True)  # aparece depois da localização
+        nos = ler_tela()
+    nos = avancar(nos, 4)
 
-    for chave, rotulo in SINTOMAS.items():
-        if registro['sintomas_associados'].get(chave):
-            marcar(rotulo)
-    avancar(4)
+    sintomas = [r for chave, r in SINTOMAS.items() if registro['sintomas_associados'].get(chave)]
+    if sintomas:
+        tocar_varios(sintomas)
+        nos = ler_tela()
+    nos = avancar(nos, 5)
 
-    for medicamento in registro.get('medicamentos_tomados', []):
-        if medicamento == 'nenhum':
-            marcar('Não tomei nenhum remédio')
-        elif medicamento in MEDICAMENTOS:
-            marcar(MEDICAMENTOS[medicamento])
-        else:
-            tocar_rotulo('Nome do medicamento personalizado', rolando=True)
-            digitar(medicamento)
-            tocar_rotulo('Adicionar medicamento')
-    fechar_teclado()
-    tocar_rotulo('Avançar')  # último passo: salva a crise
+    medicamentos = registro.get('medicamentos_tomados', [])
+    conhecidos = [MEDICAMENTOS[m] for m in medicamentos if m in MEDICAMENTOS]
+    if 'nenhum' in medicamentos:
+        conhecidos.append('Não tomei nenhum remédio')
+    if conhecidos:
+        tocar_varios(conhecidos)
+    for personalizado in (m for m in medicamentos if m != 'nenhum' and m not in MEDICAMENTOS):
+        tocar_rotulo('Nome do medicamento personalizado', rolando=True)
+        digitar(personalizado)
+        tocar_rotulo('Adicionar medicamento')
+        esperar(f'Remover {personalizado}', timeout=5)
+    avancar(ler_tela(), None)  # último passo: salva a crise
     esperar('Adicionar mais detalhes por voz ou texto', timeout=30, rolando=True)
-    log('Crise criada.')
+    log(f'Crise criada em {time.time() - inicio:.1f} s.')
 
 
 def ligar_ia_local() -> None:
@@ -488,32 +552,39 @@ def ligar_ia_local() -> None:
     if caixa.marcado:
         return
     tocar(caixa)
-    time.sleep(1)
-    nos = ler_tela()
-    ativar = next((n for n in nos if n.texto.lower() == 'ativar'), None)
-    if ativar:  # alerta de download dos modelos
-        log('O modelo ainda não está no celular: o app vai baixá-lo antes da análise.')
-        tocar(ativar)
-        time.sleep(1)
-    if not esperar('IA local (beta)').marcado:
-        raise FalhaNoTeste('Não foi possível ligar a IA local.')
+    limite = time.time() + 10
+    while time.time() < limite:
+        nos = ler_tela()
+        ativar = next((n for n in nos if n.texto.lower() == 'ativar'), None)
+        if ativar:  # alerta de download dos modelos
+            log('O modelo ainda não está no celular: o app vai baixá-lo antes da análise.')
+            tocar(ativar)
+        caixa = achar(nos, 'IA local (beta)')
+        if caixa and caixa.marcado:
+            return
+        time.sleep(INTERVALO)
+    raise FalhaNoTeste('Não foi possível ligar a IA local.')
+
+
+def esperar_campo(condicao, mensagem: str, timeout: float = 5) -> No:
+    limite = time.time() + timeout
+    while True:
+        campo = esperar('Detalhes adicionais em texto')
+        if condicao(campo):
+            return campo
+        if time.time() > limite:
+            raise FalhaNoTeste(mensagem)
+        time.sleep(INTERVALO)
 
 
 def escrever_relato(relato: str) -> str:
-    campo = esperar('Detalhes adicionais em texto')
-    tocar(campo)
-    time.sleep(1)
-    campo = esperar('Detalhes adicionais em texto')
-    if not campo.focado:
-        raise FalhaNoTeste('O campo de detalhes não recebeu o foco.')
+    tocar(esperar('Detalhes adicionais em texto'))
+    campo = esperar_campo(lambda c: c.focado, 'O campo de detalhes não recebeu o foco.')
     if campo.texto and campo.texto != 'Escreva detalhes adicionais...':
         yadb('-keyboardClear')
     digitado = ' '.join(relato.split())
     digitar(digitado)
-    time.sleep(1)
-    campo = esperar('Detalhes adicionais em texto')
-    if campo.texto != digitado:
-        raise FalhaNoTeste(f'O texto no campo não confere com o relato.\nCampo: {campo.texto!r}')
+    esperar_campo(lambda c: c.texto == digitado, 'O texto no campo não confere com o relato.')
     return digitado
 
 
@@ -523,24 +594,26 @@ def pastas_de_execucao() -> set[str]:
 
 
 def esperar_execucao(antes: set[str], timeout: int) -> str:
+    """Espera a pasta da execução ficar completa. Confere a pasta a cada 2 s (um "ls", leve)
+    e lê a tela só a cada 15 s, para não disputar CPU com o modelo durante a inferência."""
     log('Analisando com o modelo local...')
     limite = time.time() + timeout
-    ultimo_estado = ''
+    proxima_leitura = time.time() + 15
     while time.time() < limite:
         for pasta in sorted(pastas_de_execucao() - antes):
             if 'relatorio_mesclado.json' in shell(f'ls {PASTA_CELULAR}/{pasta}'):
                 return pasta
-        nos = ler_tela()
-        textos = [n.texto for n in nos if n.texto]
-        estado = next((t for t in textos if t.startswith(('Baixando', 'Carregando', 'Transcrevendo', 'Extraindo'))), '')
-        if estado and estado != ultimo_estado:
-            log(f'  {estado}')
-            ultimo_estado = estado
-        erro = next((t for t in textos if 'inválido' in t or t.startswith(('Erro', 'Modelo não'))
-                     or 'failed to load' in t.lower() or 'unable to load' in t.lower()), None)
-        if erro:
-            raise FalhaNoTeste(f'O app mostrou um erro: {erro}')
-        time.sleep(5)
+        if time.time() >= proxima_leitura:
+            proxima_leitura = time.time() + 15
+            textos = [n.texto for n in ler_tela() if n.texto]
+            erro = next((t for t in textos if 'inválido' in t or t.startswith(('Erro', 'Modelo não'))
+                         or 'failed to load' in t.lower() or 'unable to load' in t.lower()), None)
+            if erro:
+                raise FalhaNoTeste(f'O app mostrou um erro: {erro}')
+            estado = next((t for t in textos if t.startswith(('Baixando', 'Carregando', 'Transcrevendo', 'Extraindo'))), '')
+            if estado.startswith('Baixando'):
+                log(f'  {estado}')
+        time.sleep(2)
     raise FalhaNoTeste(f'A análise não terminou em {timeout} s.')
 
 
@@ -681,6 +754,7 @@ def execucoes_concluidas(destino: Path) -> int:
 def executar_combinacao(combinacao: dict, registro: dict, relato: str, saida: Path,
                         finalizar_aberta: bool, timeout: int, semente: int) -> Path:
     inicio = datetime.now().astimezone()
+    cronometro = time.time()
     abrir_app()
     enviar_experimento(combinacao['modelo'], combinacao['prompt'])
 
@@ -718,6 +792,9 @@ def executar_combinacao(combinacao: dict, registro: dict, relato: str, saida: Pa
     }
     entrada = PASTA_ENTRADAS / combinacao['entrada']
     local = salvar_resultado(pasta, combinacao, entrada, destino_da(combinacao, saida), info)
+    metricas = json.loads((local / 'metricas.json').read_text())['recursos']['fases']
+    tempo_modelo = (metricas['carregamento']['duracao_ms'] + metricas['inferencia']['duracao_ms']) / 1000
+    log(f'Teste completo em {time.time() - cronometro:.0f} s; modelo (carga + inferência) {tempo_modelo:.0f} s.')
     c = info['conferencias']
     log(
         f'  prompt {"ok" if c["prompt_confere"] else "DIFERENTE"}, '
