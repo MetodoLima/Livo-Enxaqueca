@@ -23,6 +23,9 @@ Em cada execução:
   7. copia a pasta da execução (Download/Livo/run_*) para
      output/<modelo>_<prompt>/<entrada>/.
 
+Ao terminar, gera output/resultados.csv (uma linha por tentativa); --gerar-csv só regenera
+o CSV a partir do output/ existente.
+
 Uso (a partir de livo/):
   python3 benchmarks/scripts/livo_teste.py
   python3 benchmarks/scripts/livo_teste.py --modelos gemma-3-1b --prompts A.3 \\
@@ -55,6 +58,8 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+
+import consolidar
 
 PACOTE = 'com.anonymous.livonative'
 PASTA_CELULAR = '/sdcard/Download/Livo'
@@ -751,6 +756,39 @@ def execucoes_concluidas(destino: Path) -> int:
 
 # -------------------------------------------------------------------------- main
 
+def dados_do_celular() -> dict:
+    return {
+        'dispositivo_id': adb('get-serialno').strip(),
+        'dispositivo_modelo': shell('getprop ro.product.model').strip(),
+    }
+
+
+def tentativas_anteriores(saida: Path, combinacao: dict) -> int:
+    """Falhas já registradas para a mesma combinação e repetição: a tentativa atual é a seguinte."""
+    chave = ('modelo', 'prompt', 'entrada', 'repeticao')
+    return sum(
+        all(falha.get(k) == combinacao[k] for k in chave)
+        for falha in consolidar._linhas_jsonl(saida / 'falhas.log')
+    )
+
+
+def registrar(arquivo: Path, dados: dict) -> None:
+    with open(arquivo, 'a') as destino:
+        destino.write(json.dumps(dados, ensure_ascii=False) + '\n')
+
+
+def raiz_do_csv(saida: Path) -> Path:
+    """Um resultados.csv para toda a árvore de output/; fora dela, um na própria saída."""
+    return SAIDA_PADRAO if saida == SAIDA_PADRAO or SAIDA_PADRAO in saida.parents else saida
+
+
+def gerar_csv(raiz: Path) -> None:
+    try:
+        log(f'CSV consolidado: {consolidar.gerar_csv(raiz)}')
+    except Exception as erro:  # o CSV não pode derrubar a série; dá para regenerar depois
+        log(f'Aviso: não foi possível gerar o CSV ({erro}). Rode com --gerar-csv para tentar de novo.')
+
+
 def executar_combinacao(combinacao: dict, registro: dict, relato: str, saida: Path,
                         finalizar_aberta: bool, timeout: int, semente: int) -> Path:
     inicio = datetime.now().astimezone()
@@ -792,6 +830,12 @@ def executar_combinacao(combinacao: dict, registro: dict, relato: str, saida: Pa
     }
     entrada = PASTA_ENTRADAS / combinacao['entrada']
     local = salvar_resultado(pasta, combinacao, entrada, destino_da(combinacao, saida), info)
+    registrar(saida / 'execucoes.jsonl', {
+        'pasta': local.name,
+        **combinacao,
+        'inicio': info['inicio'],
+        'fim': info['fim'],
+    })
     metricas = json.loads((local / 'metricas.json').read_text())['recursos']['fases']
     tempo_modelo = (metricas['carregamento']['duracao_ms'] + metricas['inferencia']['duracao_ms']) / 1000
     log(f'Teste completo em {time.time() - cronometro:.0f} s; modelo (carga + inferência) {tempo_modelo:.0f} s.')
@@ -828,11 +872,13 @@ def executar(args: argparse.Namespace) -> int:
     log(f'Plano: {len(plano)} execuções (semente {semente}); já feitas {len(plano) - len(pendentes)}; '
         f'faltam {len(pendentes)}.')
     if not pendentes:
+        gerar_csv(raiz_do_csv(saida))
         return 0
 
     ADB = caminho_adb()
     checar_celular()
     checar_metro()
+    celular = dados_do_celular()
     area_de_transferencia = preparar_yadb()
 
     concluidas = 0
@@ -843,8 +889,10 @@ def executar(args: argparse.Namespace) -> int:
     try:
         for n, combinacao in enumerate(pendentes, 1):
             combinacao = {**combinacao, 'repeticao': execucoes_concluidas(destino_da(combinacao, saida)) + 1}
+            combinacao['tentativa'] = tentativas_anteriores(saida, combinacao) + 1
+            combinacao.update(celular)
             log(f'=== {n}/{len(pendentes)}: {combinacao["modelo"]} + {combinacao["prompt"]} + '
-                f'{combinacao["entrada"]} (repetição {combinacao["repeticao"]})')
+                f'{combinacao["entrada"]} (repetição {combinacao["repeticao"]}, tentativa {combinacao["tentativa"]})')
             try:
                 local = executar_combinacao(combinacao, *entradas[combinacao['entrada']], saida,
                                             finalizar_aberta, args.timeout, semente)
@@ -854,16 +902,22 @@ def executar(args: argparse.Namespace) -> int:
             except FalhaNoTeste as erro:
                 falhas_seguidas += 1
                 log(f'FALHA nesta execução: {erro}')
-                with open(saida / 'falhas.log', 'a') as registro_falhas:
-                    registro_falhas.write(json.dumps({**combinacao, 'quando': datetime.now().astimezone().isoformat(timespec='seconds'),
-                                                      'erro': str(erro)}, ensure_ascii=False) + '\n')
+                registrar(saida / 'falhas.log', {
+                    **combinacao,
+                    'quando': datetime.now().astimezone().isoformat(timespec='seconds'),
+                    'erro': str(erro),
+                })
                 if falhas_seguidas >= args.max_falhas_seguidas:
                     raise FalhaNoTeste(f'{falhas_seguidas} falhas seguidas; série interrompida. Rode de novo para retomar.')
-                abrir_app()
+                try:
+                    abrir_app()
+                except FalhaNoTeste:
+                    pass  # a próxima tentativa tenta abrir de novo
             finalizar_aberta = True
     finally:
         restaurar_area_de_transferencia(area_de_transferencia)
         remover_experimento()
+        gerar_csv(raiz_do_csv(saida))
 
     log(f'Concluído: {concluidas} execução(ões) nesta rodada.')
     return 0
@@ -883,7 +937,12 @@ def main() -> int:
                         help='Interrompe a série depois de tantas falhas seguidas (padrão: 3).')
     parser.add_argument('--finalizar-crise-aberta', action='store_true',
                         help='Se já houver uma crise em andamento no início, finaliza e salva antes de começar.')
+    parser.add_argument('--gerar-csv', action='store_true',
+                        help='Só regenera resultados.csv a partir da pasta de saída; não usa o celular.')
     args = parser.parse_args()
+    if args.gerar_csv:
+        log(f'CSV consolidado: {consolidar.gerar_csv(Path(args.saida))}')
+        return 0
     try:
         return executar(args)
     except FalhaNoTeste as erro:
