@@ -28,6 +28,13 @@ export function nomeDoModelo(modelo: ModeloLocal): string {
 
 let context: LlamaContext | null = null;
 let arquivoCarregado: string | null = null;
+// Duração do initLlama da última carga, gravada em metricas.json (tempo_carregamento_ms).
+let duracaoUltimaCargaMs: number | null = null;
+
+// true se há um contexto carregado (a bancada confere antes de cada repetição).
+export function modeloCarregado(): boolean {
+  return context !== null;
+}
 
 export function isModelDownloaded(config: ConfiguracaoLlm = lerConfiguracaoLlm()): boolean {
   return arquivoDoModelo(config.modelo).exists;
@@ -63,7 +70,10 @@ export async function loadModel(config: ConfiguracaoLlm = lerConfiguracaoLlm()):
   const { n_ctx, n_gpu_layers, use_mlock } = config.parametros;
   // A medição de recursos começa quando o LLM sobe; o Whisper já foi liberado antes.
   await startRuntimeMetrics('carregamento');
+  duracaoUltimaCargaMs = null;
+  const inicioCarga = Date.now();
   context = await initLlama({ model: arquivo.uri, use_mlock, n_ctx, n_gpu_layers });
+  duracaoUltimaCargaMs = Date.now() - inicioCarga;
   arquivoCarregado = arquivo.uri;
 }
 
@@ -73,6 +83,7 @@ export async function unloadModel(): Promise<void> {
   await context?.release();
   context = null;
   arquivoCarregado = null;
+  duracaoUltimaCargaMs = null;
 }
 
 // Modelos pequenos (1B) seguem instrução implícita muito pior que modelos maiores —
@@ -287,7 +298,8 @@ export async function extractStructuredFromText(
   });
 
   const messages = buildExtractionMessages(config.prompt, registro, relato);
-  // await saveRunJson(runFolder, 'entrada_modelo.json', { messages });
+  // Só na validação da bancada; fica fora da fase de inferência medida (antes do mark).
+  if (config.salvarEntrada) await saveRunJson(runFolder, 'entrada_modelo.json', { messages });
 
   await markRuntimeMetrics('inferencia');
   const result = await context.completion({ messages, ...geracao });
@@ -300,6 +312,9 @@ export async function extractStructuredFromText(
     experimento: config.experimento,
     prompt: config.prompt,
     modelo: config.modeloId,
+    // Tempos separados: carga (initLlama), prefill (avaliação do prompt) e decode (geração).
+    tempo_carregamento_ms: duracaoUltimaCargaMs,
+    latencia_prefill_ms: result.timings.prompt_ms,
     latencia_decode_ms: result.timings.predicted_ms,
     vazao_tokens_por_segundo: result.timings.predicted_per_second,
     timings: result.timings,

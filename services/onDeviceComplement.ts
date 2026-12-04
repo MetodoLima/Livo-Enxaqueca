@@ -1,6 +1,6 @@
 import type { MigraineRecord, MigraineStructured } from './api';
 import { createRunFolder, saveRunJson, saveRunText } from './onDeviceDiagnostics';
-import { lerConfiguracaoLlm } from './onDeviceExperiment';
+import { lerConfiguracaoLlm, type ConfiguracaoLlm } from './onDeviceExperiment';
 import { formatarTamanho } from './onDeviceModels';
 
 // Espelha o padrão defensivo de hooks/useAudioRecorder.ts: em web (`npm run web`) ou
@@ -119,27 +119,59 @@ export async function transcribeAndComplement(
   }
 }
 
+// config: a tela usa o experimento.json (lerConfiguracaoLlm); a bancada
+// (services/onDeviceBench.ts) passa modelo e prompt de cada execução da fila.
+// onRunFolder: recebe o nome da pasta da execução assim que ela é definida, para que a
+// bancada saiba onde ficaram os arquivos de uma tentativa que falhou.
 export async function complementFromTextOnDevice(
   text: string,
   preFilled: MigraineStructured,
   onStage?: (stage: OnDeviceStage) => void,
+  config: ConfiguracaoLlm = lerConfiguracaoLlm(),
+  onRunFolder?: (runFolder: string) => void,
 ): Promise<OnDeviceResult> {
   if (!_llm) throw new Error('Módulo on-device indisponível neste build.');
 
-  const config = lerConfiguracaoLlm();
   const runFolder = createRunFolder(_llm.nomeDoModelo(config.modelo));
-  // await saveRunJson(runFolder, 'relatorio_preenchido.json', preFilled);
-  // await saveRunText(runFolder, 'texto_digitado.txt', text);
+  onRunFolder?.(runFolder);
+  if (config.salvarEntrada) {
+    await saveRunJson(runFolder, 'relatorio_preenchido.json', preFilled);
+    await saveRunText(runFolder, 'texto_digitado.txt', text);
+  }
 
-  onStage?.('loading');
-  await _llm.loadModel(config);
+  // A carga fica dentro do try: se initLlama falhar, unloadModel ainda encerra a medição
+  // e libera o que tiver sido alocado.
   try {
+    onStage?.('loading');
+    await _llm.loadModel(config);
     onStage?.('extracting');
     const structured = await _llm.extractStructuredFromText(text, preFilled, runFolder, config);
     return { record: { timestamp: new Date().toISOString(), transcript: text, structured }, runFolder };
   } finally {
     await _llm.unloadModel();
   }
+}
+
+// Usados pela bancada (services/onDeviceBench.ts): baixa só o modelo de linguagem (sem o
+// Whisper), confere se há contexto carregado e o descarrega.
+export function isLlmDownloaded(config: ConfiguracaoLlm): boolean {
+  return !!_llm && _llm.isModelDownloaded(config);
+}
+
+export async function ensureLlmDownloaded(
+  config: ConfiguracaoLlm,
+  onProgress?: (fraction: number) => void,
+): Promise<void> {
+  if (!_llm) throw new Error('Módulo on-device indisponível neste build.');
+  if (!_llm.isModelDownloaded(config)) await _llm.downloadModel(onProgress, config);
+}
+
+export function isLlmLoaded(): boolean {
+  return !!_llm && _llm.modeloCarregado();
+}
+
+export async function unloadLlm(): Promise<void> {
+  await _llm?.unloadModel();
 }
 
 // Variantes STT-only, para fluxos de ditado que só preenchem um campo de texto

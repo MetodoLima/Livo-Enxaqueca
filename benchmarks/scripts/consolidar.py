@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import re
 import unicodedata
 from datetime import datetime
@@ -49,7 +50,7 @@ COLUNAS = [
     'repeticao', 'tentativa', 'pasta_execucao', 'inicio_analise', 'falha_registrada_em',
     'status_execucao', 'motivo_falha',
     'json_valido',
-    'latencia_decode_ms', 'vazao_tokens_por_segundo',
+    'latencia_prefill_ms', 'latencia_decode_ms', 'vazao_tokens_por_segundo',
     'rodou_em_gpu',
 ]
 for _metrica in METRICAS_HARDWARE:
@@ -425,6 +426,8 @@ def linhas_da_serie(raiz: Path, serie: Path) -> list[dict]:
 
         metricas = ler_json(pasta / 'metricas.json')
         if metricas:
+            linha['latencia_prefill_ms'] = metricas.get('latencia_prefill_ms',
+                                                        (metricas.get('timings') or {}).get('prompt_ms', ''))
             linha['latencia_decode_ms'] = metricas.get('latencia_decode_ms', '')
             linha['vazao_tokens_por_segundo'] = metricas.get('vazao_tokens_por_segundo', '')
         hardware, gpu = metricas_de_hardware(metricas)
@@ -443,8 +446,12 @@ def gerar_csv(raiz: Path) -> Path:
     raiz = raiz.resolve()
     linhas = [linha for serie in series(raiz) for linha in linhas_da_serie(raiz, serie)]
     destino = raiz / NOME_CSV
-    with open(destino, 'w', newline='', encoding='utf-8') as arquivo:
+    # Grava num arquivo temporário e troca de uma vez: duas séries (uma por celular) podem
+    # regenerar o CSV ao mesmo tempo sem que uma leia ou deixe um arquivo pela metade.
+    temporario = destino.with_name(f'.{NOME_CSV}.{os.getpid()}.tmp')
+    with open(temporario, 'w', newline='', encoding='utf-8') as arquivo:
         escritor = csv.DictWriter(arquivo, fieldnames=COLUNAS)
         escritor.writeheader()
         escritor.writerows(linhas)
+    os.replace(temporario, destino)
     return destino

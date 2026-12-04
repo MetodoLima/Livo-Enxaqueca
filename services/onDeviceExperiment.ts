@@ -16,6 +16,11 @@ export interface ConfiguracaoLlm {
   modeloId: ModeloId;
   modelo: ModeloLocal;
   parametros: ParametrosModelo;
+  // Diagnóstico: grava também a entrada do modelo (relatorio_preenchido.json,
+  // texto_digitado.txt e entrada_modelo.json) na pasta da execução. Só na validação da
+  // bancada (benchmarks/scripts/livo_teste_bancada.py --validar); "salvar_entrada": true
+  // no experimento.json.
+  salvarEntrada: boolean;
 }
 
 const arquivoExperimento = new File(Paths.document, 'experimento.json');
@@ -81,8 +86,12 @@ function lerExperimentoEmVigor(): Record<string, unknown> {
 
 // Lida a cada chamada, para que o experimento possa mudar entre execuções sem recarregar o app.
 export function lerConfiguracaoLlm(): ConfiguracaoLlm {
-  const dados = lerExperimentoEmVigor();
+  return montarConfiguracaoLlm(lerExperimentoEmVigor());
+}
 
+// Mesma validação e mesmos padrões do experimento.json, a partir de dados já em memória.
+// Usada pela bancada (services/onDeviceBench.ts), que recebe modelo e prompt na fila.
+export function montarConfiguracaoLlm(dados: Record<string, unknown>): ConfiguracaoLlm {
   const prompt = (dados.prompt ?? PROMPT_PADRAO) as PromptVariant;
   if (!PROMPT_VARIANTS.includes(prompt)) {
     throw erro(`prompt "${String(dados.prompt)}" não existe. Use ${PROMPT_VARIANTS.join(', ')}.`);
@@ -100,5 +109,6 @@ export function lerConfiguracaoLlm(): ConfiguracaoLlm {
     modeloId,
     modelo,
     parametros: { ...modelo.parametros, ...validarParametros(dados.parametros) },
+    salvarEntrada: dados.salvar_entrada === true,
   };
 }
