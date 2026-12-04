@@ -18,6 +18,10 @@ export function definirUsuarioDaSessao(usuario: string | null): void {
   usuarioDaSessao = usuario;
 }
 
+export function esquecerDonoConfirmado(): void {
+  donoConfirmado = null;
+}
+
 export function usuarioAtual(): string | null {
   return usuarioDaSessao;
 }

@@ -15,6 +15,8 @@ features/           O app dividido por área.
   calendar/         Calendário
   insights/         Insights
   profile/          Perfil e relatório em PDF
+  preferences/      Aparência: tema, cores e texto
+  settings/         Configurações: conta, sincronização, dados do aparelho
   app-lock/         Bloqueio por PIN e biometria
 components/ui/      Peças visuais usadas por mais de uma feature
 contexts/           Estado global, montado no app/_layout.tsx
@@ -22,7 +24,7 @@ hooks/              Hooks sem dono: conectividade, gravação de áudio
 lib/                Código sem React: formatação, cliente Supabase
 repositories/       Única porta de entrada dos dados
 db/  sync/          Banco no aparelho e sincronização com o servidor
-services/           Servidor de IA
+services/           Servidor de IA e o apagar dos dados do aparelho
 types/ constants/   Modelo de domínio, catálogos, cores
 ```
 
@@ -74,6 +76,35 @@ isso, o humor gravado num momento não foi necessariamente reafirmado pela pesso
 instante: humor igual em momentos seguidos pode ser só o seletor que ninguém mexeu. Quem
 analisar esses dados (insights, exportação, IA) precisa levar isso em conta. Na virada do
 dia nada é herdado.
+
+## Dados guardados no aparelho
+
+| O quê | Onde | Da conta ou do aparelho |
+|---|---|---|
+| Crises, fases, registros do dia, momentos e a fila de envio | `livo.db`, criptografado com SQLCipher | da conta que está usando |
+| Pendências de outra conta que entrou no aparelho | `livo.db`, tabela `pendencias_orfas` | de outra conta, em quarentena |
+| Chave do banco | SecureStore, `livo.sqlite.encryption-key` | do aparelho |
+| Crise em andamento | AsyncStorage, `livo:active-crisis:<id>` | da conta |
+| Rascunho do registro de crise | AsyncStorage, `crisis_draft` | do aparelho |
+| PIN, tentativas e último desbloqueio | SecureStore, `livo.app-lock*.<id>` | da conta |
+| Última validação da sessão offline | AsyncStorage, `livo.auth.lastValidatedAt.<id>` | da conta |
+| Sessão do Supabase | AsyncStorage | da conta |
+| Aparência | AsyncStorage, `livo.preferencias.v1` | do aparelho |
+
+**Apagar dados deste aparelho**, em Configurações, apaga tudo da tabela, menos a Aparência,
+e sai da conta neste aparelho. O banco sai inteiro, com a chave. Exige internet, porque sem
+rede o `signOut` do Supabase não encerra a sessão. Antes de apagar, o app conta o que só
+existe no aparelho: registros na fila, pendências de outras contas, a crise em andamento e o
+rascunho. Se houver qualquer um, avisa e oferece sincronizar, então nada some sem aviso. O
+que já foi sincronizado continua no servidor. Excluir a conta, apagando também o servidor,
+está na #146.
+
+Quem guardar um dado novo no aparelho atualiza esta tabela e o `apagarDadosDoAparelho`, em
+`services/deviceWipe.ts`.
+
+A tela de Configurações lê a sincronização pela `useSync()`: `fila`, `ultimaSincronizacao`
+(o fim do último pull bem-sucedido) e `sincronizarAgora()`, que devolve a fila depois de
+sincronizar, ou `null` se falhar.
 
 ## Regras
 
@@ -164,7 +195,7 @@ usa nada dele. Ele sai quando a última tela migrar.
 `Text`, `Button`, `IconButton`, `Screen`, `Card`, `Chip`, `ScreenHeader`, `SectionDivider`,
 `EmptyState`, `LoadingState`, `ErrorState`, `TextField`, `TimeField`, `DateField`, `TimeWheel`,
 `KeyboardAwareScroll`, `Dialog`, `ProgressSteps`, `IconBadge`, `OptionCard`, `ChoiceGroup`,
-`SwitchRow` e `Notice`, em
+`SwitchRow`, `MenuItem` e `Notice`, em
 `components/ui/`. Antes de montar
 algo à mão numa tela, veja se uma delas já resolve.
 
@@ -226,6 +257,12 @@ Alguns comportamentos que não aparecem no nome:
   tamanho na tela de Aparência. O texto quebra linha e a opção cresce, sem cortar.
 - `SwitchRow` é o interruptor em cartão: título, descrição e o `Switch` nas cores dos
   tokens. O título vira o nome falado e a descrição vira a dica. A Segurança e a Aparência
+  usam.
+- `MenuItem` é o item de menu em cartão: `IconBadge` neutro, título, descrição e, à direita,
+  o chevron (com `onPress`), o chip "Em breve" (`comingSoon`) ou um controle próprio
+  (`action`, como o botão de sincronizar). Com `comingSoon` ou `disabled`, o item é
+  anunciado como desabilitado e leva o motivo na dica (`disabledHint`, DS16). Sem `onPress`
+  nem `action`, é só leitura, como o e-mail e a versão do app. O Perfil e as Configurações
   usam.
 - `Text` aceita `amostra`, que troca parte das preferências só naquele texto. Serve para
   mostrar como fica cada opção antes de escolher. Fora da tela de Aparência, não use.
@@ -430,3 +467,26 @@ sistema, permanece como trabalho futuro.
 | `/crisis/[id]` | `features/crisis/CrisisDetailScreen` |
 | `/daily-record/[id]` | `features/daily-record/DailyRecordDetailScreen` |
 | `/emergency` | `features/crisis/EmergencyScreen` |
+| `/appearance` | `features/preferences/AppearanceScreen` |
+| `/settings` | `features/settings/SettingsScreen` |
+| `/settings/password` | `features/settings/ChangePasswordScreen` |
+| `/settings/privacy` | `features/settings/PrivacyPolicyScreen`. O item só aparece quando todas as seções de `constants/privacyPolicy.ts` têm texto, que o time escreve |
+
+"Fale com a equipe" fica com "Em breve" enquanto `EMAIL_DA_EQUIPE`, em `constants/contact.ts`, for `null`.
+
+### Baseline do setup nos Insights
+
+Os Insights usam duas respostas do setup como referência: a frequência de crises (passo 1) e as
+horas de sono em dias sem dor (passo 4).
+
+- Leitura: `setupRepository.getBaseline()` consulta `respostas_setup` (protegida por RLS). O
+  resultado fica em cache na chave `setupBaseline` de `sync_state` (`features/insights/loadSetupBaseline.ts`),
+  porque o setup não tem tela de edição.
+- Tendência: a faixa do setup (dias com dor por mês) só serve de referência quando o mês anterior
+  não tem crises ou o histórico tem menos de 60 dias. Nos demais casos vale a comparação entre
+  30 dias e 30 dias. A faixa mede dias com dor e o app conta crises, então a comparação é por faixa,
+  não por igualdade. Quem respondeu "Não sei" segue só com o cálculo antigo. A explicação e a base usada aparecem num diálogo aberto ao tocar no cartão "Tendência".
+- Sono: o cartão "Sono e crises" compara a média de horas em dias com e sem crise com a base. Um
+  dia tem crise se for coberto por `inicioCrise`–`fimCrise`. Com menos de 3 dias em algum dos
+  grupos, a tela pede mais registros em vez de mostrar média.
+- Lógica pura e testada em `features/insights/baseline.ts` (`tests/insightsBaseline.test.mjs`).

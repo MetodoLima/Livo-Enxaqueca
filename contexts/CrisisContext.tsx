@@ -8,6 +8,10 @@ const STORAGE_KEY_PREFIX = 'livo:active-crisis:';
 
 const LEGACY_STORAGE_KEY = 'livo:active-crisis';
 
+export const chaveDaCriseEmAndamento = (userId: string) => `${STORAGE_KEY_PREFIX}${userId}`;
+
+export const CHAVE_DO_RASCUNHO_DE_CRISE = 'crisis_draft';
+
 const PERSIST_DEBOUNCE_MS = 500;
 
 type SerializedCrisis = Omit<CrisisRecord, 'startTime' | 'endTime'> & {
@@ -67,7 +71,7 @@ const CrisisContext = createContext<CrisisContextValue>({
 
 export function CrisisProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
-  const storageKey = user ? `${STORAGE_KEY_PREFIX}${user.id}` : null;
+  const storageKey = user ? chaveDaCriseEmAndamento(user.id) : null;
 
   const [activeCrisis, setActiveCrisis] = useState<CrisisRecord | null>(null);
   const [phases, setPhases] = useState<CrisisRecord[]>([]);

@@ -1,12 +1,12 @@
 import { useRouter } from 'expo-router';
-import { Bell, ChevronRight, FileText, LogOut, Shield, Type, User, type LucideIcon } from 'lucide-react-native';
-import { useRef, useState, type RefObject } from 'react';
+import { Bell, FileText, LogOut, Settings, Shield, Type, User } from 'lucide-react-native';
+import { useRef, useState } from 'react';
 import { Modal, View } from 'react-native';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
-import Chip from '@/components/ui/Chip';
 import Dialog from '@/components/ui/Dialog';
-import IconBadge from '@/components/ui/IconBadge';
+import IconButton from '@/components/ui/IconButton';
+import MenuItem from '@/components/ui/MenuItem';
 import Screen from '@/components/ui/Screen';
 import ScreenHeader from '@/components/ui/ScreenHeader';
 import Text from '@/components/ui/Text';
@@ -17,52 +17,6 @@ import AppLockScreen from '@/features/app-lock/AppLockScreen';
 import ExportModal from '@/features/profile/ExportModal';
 import { usePdfExport } from '@/features/profile/usePdfExport';
 import { sessionRepository } from '@/repositories';
-
-interface ItemDoMenuProps {
-  icon: LucideIcon;
-  label: string;
-  desc: string;
-  onPress?: () => void;
-  ref?: RefObject<View | null>;
-}
-
-function ItemDoMenu({ icon, label, desc, onPress, ref }: ItemDoMenuProps) {
-  const { roles } = useColorPalette();
-  const conteudo = (
-    <View className="flex-row items-center gap-3">
-      <IconBadge icon={icon} tone="neutral" />
-      <View className="flex-1 gap-1">
-        <Text weight="semibold">{label}</Text>
-        <Text variant="caption" tone="muted">
-          {desc}
-        </Text>
-      </View>
-      {onPress ? <ChevronRight size={20} color={roles.contentMuted} /> : <Chip label="Em breve" />}
-    </View>
-  );
-
-  if (onPress) {
-    return (
-      <Card ref={ref} padding="sm" accessibilityLabel={`${label}. ${desc}`} onPress={onPress}>
-        {conteudo}
-      </Card>
-    );
-  }
-
-  return (
-    <Card padding="sm">
-      <View
-        accessible
-        accessibilityRole="button"
-        accessibilityLabel={`${label}. ${desc}. Em breve`}
-        accessibilityState={{ disabled: true }}
-        accessibilityHint="Esta opção ainda não está disponível"
-      >
-        {conteudo}
-      </View>
-    </Card>
-  );
-}
 
 export default function ProfileScreen() {
   const { roles } = useColorPalette();
@@ -97,7 +51,10 @@ export default function ProfileScreen() {
 
   return (
     <Screen scroll>
-      <ScreenHeader title="Perfil" />
+      <ScreenHeader
+        title="Perfil"
+        action={<IconButton icon={Settings} tone="content" accessibilityLabel="Configurações" onPress={() => router.push('/settings')} />}
+      />
 
       <View className="gap-4">
         <Card padding="sm">
@@ -116,22 +73,32 @@ export default function ProfileScreen() {
           </View>
         </Card>
 
-        <ItemDoMenu icon={Shield} label="Dados de saúde" desc="Perfil médico e alergias" />
-        <ItemDoMenu
+        <MenuItem icon={Shield} label="Dados de saúde" description="Perfil médico e alergias" comingSoon />
+        <MenuItem
           icon={Type}
           label="Aparência"
-          desc="Tema, cores, tamanho, fonte e espaçamento"
+          description="Tema, cores, tamanho, fonte e espaçamento"
           onPress={() => router.push('/appearance')}
         />
-        <ItemDoMenu icon={Bell} label="Lembretes" desc="Medicações e hidratação" />
-        <ItemDoMenu
+        <MenuItem
+          icon={Bell}
+          label="Lembretes"
+          description="Adesão e alertas climáticos"
+          onPress={() => router.push('/reminders')}
+        />
+        <MenuItem
           ref={exportarRef}
           icon={FileText}
           label="Exportar dados"
-          desc="PDF para seu médico"
+          description="PDF para seu médico"
           onPress={() => setExportModalVisible(true)}
         />
-        <ItemDoMenu icon={Shield} label="Segurança" desc="PIN e biometria" onPress={() => setAppLockModalVisible(true)} />
+        <MenuItem
+          icon={Shield}
+          label="Segurança"
+          description="PIN e biometria"
+          onPress={() => setAppLockModalVisible(true)}
+        />
 
         <Button
           ref={sairRef}

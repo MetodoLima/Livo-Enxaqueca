@@ -7,8 +7,9 @@ import Dialog from '@/components/ui/Dialog';
 import Screen from '@/components/ui/Screen';
 import Text from '@/components/ui/Text';
 import { createEmptyCrisis, type CrisisRecord } from '@/types/crisis';
-import { useCrisis } from '@/contexts/CrisisContext';
-import { crisisRepository } from '@/repositories';
+import { CHAVE_DO_RASCUNHO_DE_CRISE as DRAFT_KEY, useCrisis } from '@/contexts/CrisisContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { crisisRepository, setupRepository, userRepository } from '@/repositories';
 
 import HelpModal from '@/features/crisis/components/HelpModal';
 import StepHeader, { STEP_NAMES } from '@/features/crisis/steps/StepHeader';
@@ -50,7 +51,6 @@ const AJUDA: Partial<Record<Step, Ajuda>> = {
   },
 };
 
-const DRAFT_KEY = 'crisis_draft';
 
 function motivoDoBloqueio(step: Step, crisis: CrisisRecord): string | undefined {
   if (step === 1) {
@@ -71,8 +71,33 @@ export default function RecordCrisisScreen() {
   const [primeiraCrise, setPrimeiraCrise] = useState(false);
   const ajudaAutomaticaMostrada = useRef(false);
   const [restored, setRestored] = useState(false);
+  const [suggestions, setSuggestions] = useState<{ userId: string; names: string[] }>();
   const router = useRouter();
   const { saveCrisis } = useCrisis();
+  const { user } = useAuth();
+  const userId = user?.id;
+
+  useEffect(() => {
+    setSuggestions(undefined);
+    if (!userId) return;
+
+    let cancelled = false;
+    async function loadSuggestions(accountId: string) {
+      try {
+        const usuarioId = await userRepository.currentUsuarioId();
+        if (cancelled || usuarioId === null) return;
+        const names = await setupRepository.listMedicationNames(usuarioId);
+        if (!cancelled) setSuggestions({ userId: accountId, names });
+      } catch {
+        // Suggestions are optional, including when offline.
+      }
+    }
+
+    void loadSuggestions(userId);
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
 
   // COGA: Restaurar rascunho ao montar
   useEffect(() => {
@@ -176,7 +201,14 @@ export default function RecordCrisisScreen() {
       case 4:
         return <StepSymptoms data={crisis} onChange={updateCrisis} onNext={goNext} />;
       case 5:
-        return <StepMedication data={crisis} onChange={updateCrisis} onNext={goNext} />;
+        return (
+          <StepMedication
+            data={crisis}
+            onChange={updateCrisis}
+            onNext={goNext}
+            suggestedMedications={suggestions?.userId === userId ? suggestions?.names : undefined}
+          />
+        );
       default:
         return null;
     }

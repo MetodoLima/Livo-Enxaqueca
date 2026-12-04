@@ -26,6 +26,7 @@ export interface CrisisFilter {
   ate?: Date;
   comecouAntesDe?: Date;
   terminaApos?: Date;
+  excluirDeletados?: boolean;
   ordem?: 'asc' | 'desc';
 }
 
@@ -110,9 +111,16 @@ export interface SetupAnswer {
   valorAbaixoMin?: boolean;
 }
 
+export interface SetupBaseline {
+  faixaFrequencia: string | null;
+  horasSonoBase: number | null;
+}
+
 export interface SetupRepository {
   listQuestions(): Promise<SetupQuestion[]>;
+  listMedicationNames(usuarioId: number): Promise<string[]>;
   saveAnswers(respostas: SetupAnswer[]): Promise<void>;
+  getBaseline(): Promise<SetupBaseline>;
 }
 
 export interface UserRepository {
@@ -132,4 +140,10 @@ export interface SessionRepository {
   signUp(dados: { email: string; senha: string; nome: string }): Promise<SignUpOutcome>;
   signOut(): Promise<void>;
   markSetupCompleted(): Promise<AuthOutcome>;
+  alterarSenha(email: string, atual: string, nova: string): Promise<ResultadoDeConta>;
+  sairNesteAparelho(): Promise<ResultadoDeConta>;
+}
+
+export interface ResultadoDeConta {
+  codigo: string | null;
 }
