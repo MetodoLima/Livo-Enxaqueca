@@ -1,6 +1,8 @@
+import PageHelpButton from '@/features/help/PageHelpButton';
+import { useTutorialTarget } from '@/features/help/TutorialProvider';
 import { Check, ChevronRight, CircleAlert, Clock, Mic, Plus, X, Zap } from 'lucide-react-native';
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { AccessibilityInfo, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { AccessibilityInfo, View, type ScrollView } from 'react-native';
 import Animated, { FadeInUp, useReducedMotion } from 'react-native-reanimated';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
@@ -44,7 +46,7 @@ interface ItemDoResumoProps {
   titulo: string;
   rotuloEditar: string;
   onEditar: () => void;
-  editarRef: RefObject<View | null>;
+  editarRef: Ref<View>;
   children: ReactNode;
 }
 
@@ -84,12 +86,17 @@ export default function ActiveCrisisScreen() {
   const [text, setText] = useState('');
 
   const finalizarRef = useRef<View>(null);
+  const scrollRef = useRef<ScrollView>(null);
+  const endTarget = useTutorialTarget('active-end', scrollRef);
   const novaFaseRef = useRef<View>(null);
   const complementoRef = useRef<View>(null);
   const intensidadeRef = useRef<View>(null);
   const localizacaoRef = useRef<View>(null);
   const sintomasRef = useRef<View>(null);
   const medicamentosRef = useRef<View>(null);
+  const editTarget = useTutorialTarget('active-edit', scrollRef, intensidadeRef);
+  const finishTarget = useTutorialTarget('active-finish', scrollRef, finalizarRef);
+  const phaseTarget = useTutorialTarget('active-phase', scrollRef, novaFaseRef);
 
   const {
     useLocalAi,
@@ -247,23 +254,26 @@ export default function ActiveCrisisScreen() {
   const mostrarAnalise = !!structured?.resumo || gatilhos.length > 0;
 
   return (
-    <Screen scroll className="pt-6">
+    <Screen scroll scrollRef={scrollRef} className="pt-6">
       <Animated.View entering={reduceMotion ? undefined : FadeInUp}>
         <View className="gap-4">
-          <View className="flex-row items-center gap-3">
-            <Text variant="title" className="flex-1">
+          <View className="gap-3">
+            <Text variant="title" accessibilityRole="header">
               Resumo da crise
             </Text>
-            <Button
-              ref={finalizarRef}
-              title="Finalizar"
-              size="md"
-              icon={Check}
-              loading={salvando}
-              accessibilityLabel="Finalizar e salvar esta crise"
-              accessibilityHint="Será pedida confirmação"
-              onPress={() => setConfirmandoFim(true)}
-            />
+            <View className="flex-row flex-wrap items-center justify-between gap-3">
+              <PageHelpButton page="active" label="Ajuda do acompanhamento da crise" />
+              <Button
+                ref={finishTarget}
+                title="Finalizar"
+                size="md"
+                icon={Check}
+                loading={salvando}
+                accessibilityLabel="Finalizar e salvar esta crise"
+                accessibilityHint="Será pedida confirmação"
+                onPress={() => setConfirmandoFim(true)}
+              />
+            </View>
           </View>
 
           {erroAoFinalizar ? <Notice icon={CircleAlert} tone="danger">{erroAoFinalizar}</Notice> : null}
@@ -291,6 +301,7 @@ export default function ActiveCrisisScreen() {
 
           {crisis.endTime ? (
             <Button
+              ref={endTarget}
               title="Remover hora de fim"
               variant="ghost"
               size="md"
@@ -300,6 +311,7 @@ export default function ActiveCrisisScreen() {
             />
           ) : (
             <Button
+              ref={endTarget}
               title="Definir hora de fim"
               variant="secondary"
               size="md"
@@ -308,14 +320,12 @@ export default function ActiveCrisisScreen() {
               onPress={() => updateActiveCrisis({ endTime: new Date() })}
             />
           )}
-
           <SectionDivider label={`Fase ${currentPhaseNumber}`} />
-
           <ItemDoResumo
             titulo="Intensidade"
             rotuloEditar={`Editar intensidade, atual ${intensityLabel}`}
             onEditar={() => setEditingField('intensity')}
-            editarRef={intensidadeRef}
+            editarRef={editTarget}
           >
             {crisis.intensity !== null ? (
               <IntensityMarker value={crisis.intensity} />
@@ -323,7 +333,6 @@ export default function ActiveCrisisScreen() {
               <NaoDefinido>Não definida</NaoDefinido>
             )}
           </ItemDoResumo>
-
           <ItemDoResumo
             titulo="Localização"
             rotuloEditar={`Editar localização, atual ${local || 'não definida'}`}
@@ -364,7 +373,7 @@ export default function ActiveCrisisScreen() {
           </ItemDoResumo>
 
           <Card
-            ref={novaFaseRef}
+            ref={phaseTarget}
             padding="sm"
             onPress={() => setConfirmandoFase(true)}
             accessibilityLabel="Registrar nova fase da crise. Salva a fase atual e começa uma nova."
@@ -380,7 +389,6 @@ export default function ActiveCrisisScreen() {
               <ChevronRight size={20} color={roles.contentMuted} />
             </View>
           </Card>
-
           {mostrarAnalise ? (
             <Card padding="sm" variant="accent-border" className="gap-3">
               <Text variant="caption" weight="semibold" tone="muted">
