@@ -1,0 +1,20 @@
+{
+  "intensidade_dor": 8,
+  "localizacao": null,
+  "lado": null,
+  "qualidade_dor": [],
+  "sintomas_associados": {
+    "nausea": false,
+    "vomito": false,
+    "fotofobia": false,
+    "fonofobia": false,
+    "aura": false,
+    "tontura": false,
+    "outros": []
+  },
+  "inicio_estimado": null,
+  "medicamentos_tomados": [],
+  "fatores_desencadeantes": [],
+  "nivel_incapacidade": "severo",
+  "resumo": null
+}

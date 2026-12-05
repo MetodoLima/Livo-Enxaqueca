@@ -1,0 +1,26 @@
+{
+  "intensidade_dor": 7,
+  "localizacao": "temporal",
+  "lado": "direito",
+  "qualidade_dor": [
+    "latejante"
+  ],
+  "sintomas_associados": {
+    "nausea": true,
+    "vomito": false,
+    "fotofobia": true,
+    "fonofobia": false,
+    "aura": false,
+    "tontura": false,
+    "outros": []
+  },
+  "inicio_estimado": ">4h",
+  "medicamentos_tomados": [
+    "dorflex"
+  ],
+  "fatores_desencadeantes": [
+    "jejum"
+  ],
+  "nivel_incapacidade": "moderado",
+  "resumo": "Dor latejante temporal direita há cerca de cinco horas, com náusea e fotofobia; dorflex sem melhora."
+}

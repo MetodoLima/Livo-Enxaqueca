@@ -1,0 +1,20 @@
+{
+  "intensidade_dor": 9,
+  "localizacao": "frontal",
+  "lado": null,
+  "qualidade_dor": [],
+  "sintomas_associados": {
+    "nausea": false,
+    "vomito": false,
+    "fotofobia": true,
+    "fonofobia": false,
+    "aura": false,
+    "tontura": false,
+    "outros": []
+  },
+  "inicio_estimado": ">4h",
+  "medicamentos_tomados": [],
+  "fatores_desencadeantes": [],
+  "nivel_incapacidade": "severo",
+  "resumo": "Dor frontal com piora progressiva ao longo de cerca de cinco horas, de 3 a 9, com fotofobia."
+}

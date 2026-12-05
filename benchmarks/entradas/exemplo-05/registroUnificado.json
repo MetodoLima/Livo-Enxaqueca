@@ -1,0 +1,22 @@
+{
+  "intensidade_dor": 7,
+  "localizacao": null,
+  "lado": "direito",
+  "qualidade_dor": [],
+  "sintomas_associados": {
+    "nausea": false,
+    "vomito": false,
+    "fotofobia": false,
+    "fonofobia": false,
+    "aura": false,
+    "tontura": false,
+    "outros": []
+  },
+  "inicio_estimado": null,
+  "medicamentos_tomados": [
+    "ibuprofeno"
+  ],
+  "fatores_desencadeantes": [],
+  "nivel_incapacidade": "moderado",
+  "resumo": "Dor forte do lado direito da cabeça; ibuprofeno."
+}

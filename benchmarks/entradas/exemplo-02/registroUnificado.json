@@ -1,25 +1,22 @@
 {
   "intensidade_dor": 8,
-  "localizacao": "atras_olhos",
-  "lado": "bilateral",
-  "qualidade_dor": [],
+  "localizacao": null,
+  "lado": "esquerdo",
+  "qualidade_dor": [
+    "latejante"
+  ],
   "sintomas_associados": {
     "nausea": false,
-    "vomito": true,
+    "vomito": false,
     "fotofobia": false,
     "fonofobia": true,
-    "aura": true,
+    "aura": false,
     "tontura": false,
     "outros": []
   },
-  "inicio_estimado": "<1h",
-  "medicamentos_tomados": [
-    "sumatriptano",
-    "Neosaldina"
-  ],
-  "fatores_desencadeantes": [
-    "estresse"
-  ],
+  "inicio_estimado": null,
+  "medicamentos_tomados": [],
+  "fatores_desencadeantes": [],
   "nivel_incapacidade": "severo",
-  "resumo": "Dor atrás dos olhos há menos de uma hora após aura, com fonofobia e vômito; sumatriptano e Neosaldina."
+  "resumo": "Dor latejante intensa do lado esquerdo da cabeça, com fonofobia; sem náusea, vômito ou fotofobia; sem medicação."
 }

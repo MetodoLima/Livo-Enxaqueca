@@ -1,10 +1,12 @@
 {
-  "intensidade_dor": 6,
-  "localizacao": "temporal",
-  "lado": "direito",
-  "qualidade_dor": ["latejante"],
+  "intensidade_dor": 5,
+  "localizacao": "frontal",
+  "lado": null,
+  "qualidade_dor": [
+    "pressão"
+  ],
   "sintomas_associados": {
-    "nausea": true,
+    "nausea": false,
     "vomito": false,
     "fotofobia": true,
     "fonofobia": false,
@@ -13,8 +15,12 @@
     "outros": []
   },
   "inicio_estimado": "1-4h",
-  "medicamentos_tomados": ["ibuprofeno"],
-  "fatores_desencadeantes": ["dormir pouco"],
+  "medicamentos_tomados": [
+    "dipirona"
+  ],
+  "fatores_desencadeantes": [
+    "estresse"
+  ],
   "nivel_incapacidade": "moderado",
-  "resumo": "Dor latejante temporal direita há cerca de duas horas, com náusea e fotofobia; ibuprofeno sem efeito."
+  "resumo": "Dor em pressão na região frontal há cerca de duas horas, com fotofobia; dipirona aliviou parcialmente."
 }

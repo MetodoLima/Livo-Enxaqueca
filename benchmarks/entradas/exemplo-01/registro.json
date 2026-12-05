@@ -1,10 +1,10 @@
 {
-  "intensidade_dor": 6,
-  "localizacao": "temporal",
-  "lado": "direito",
+  "intensidade_dor": 5,
+  "localizacao": null,
+  "lado": null,
   "qualidade_dor": [],
   "sintomas_associados": {
-    "nausea": true,
+    "nausea": false,
     "vomito": false,
     "fotofobia": false,
     "fonofobia": false,

@@ -1,26 +1,22 @@
 {
-  "intensidade_dor": 3,
+  "intensidade_dor": 7,
   "localizacao": "frontal",
   "lado": null,
-  "qualidade_dor": [
-    "pressão"
-  ],
+  "qualidade_dor": [],
   "sintomas_associados": {
-    "nausea": false,
+    "nausea": true,
     "vomito": false,
     "fotofobia": false,
     "fonofobia": false,
     "aura": false,
-    "tontura": true,
+    "tontura": false,
     "outros": []
   },
-  "inicio_estimado": ">4h",
+  "inicio_estimado": "1-4h",
   "medicamentos_tomados": [
-    "nenhum"
+    "dipirona"
   ],
-  "fatores_desencadeantes": [
-    "pouca água"
-  ],
-  "nivel_incapacidade": "leve",
-  "resumo": "Dor frontal fraca em pressão desde ontem à noite, com tontura; sem medicação."
+  "fatores_desencadeantes": [],
+  "nivel_incapacidade": "severo",
+  "resumo": "Dor forte na região frontal há cerca de três horas, com náusea (sem vômito); dipirona."
 }
