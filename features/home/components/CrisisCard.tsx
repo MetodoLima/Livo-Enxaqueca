@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type Ref } from 'react';
 import { Image, View } from 'react-native';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
@@ -37,9 +37,10 @@ function textos(estado: EstadoDaCrise): { titulo: string; tamanho: TextVariant; 
 interface CrisisCardProps {
   estado: EstadoDaCrise;
   onRegistrar: () => void;
+  registerTarget?: Ref<View>;
 }
 
-export default function CrisisCard({ estado, onRegistrar }: CrisisCardProps) {
+export default function CrisisCard({ estado, onRegistrar, registerTarget }: CrisisCardProps) {
   const { titulo, tamanho, apoio } = textos(estado);
   const [espaco, setEspaco] = useState({ width: 0, height: 0 });
   const [larguraInterna, setLarguraInterna] = useState(0);
@@ -87,7 +88,7 @@ export default function CrisisCard({ estado, onRegistrar }: CrisisCardProps) {
             {apoio}
           </Text>
         ) : null}
-        <Button title="Registrar crise" shape="pill" onPress={onRegistrar} className="mt-2" />
+        <Button ref={registerTarget} title="Registrar crise" shape="pill" onPress={onRegistrar} className="mt-2" />
       </View>
       {mostraDesenho ? (
         <View

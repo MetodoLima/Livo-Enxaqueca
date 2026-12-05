@@ -13,6 +13,7 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style' | 'placehol
   accessory?: ReactNode;
   className?: string;
   ref?: Ref<TextInput>;
+  fieldBoxRef?: Ref<View>;
 }
 
 export default function TextField({
@@ -25,6 +26,7 @@ export default function TextField({
   onFocus,
   onBlur,
   ref,
+  fieldBoxRef,
   ...props
 }: TextFieldProps) {
   const [focused, setFocused] = useState(false);
@@ -41,7 +43,7 @@ export default function TextField({
           {label}
         </Text>
       ) : null}
-      <View>
+      <View ref={fieldBoxRef} collapsable={fieldBoxRef ? false : undefined}>
         <TextInput
           ref={ref}
           accessibilityLabel={label}

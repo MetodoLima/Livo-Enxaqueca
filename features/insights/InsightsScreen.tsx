@@ -1,3 +1,7 @@
+import type { ScrollView } from 'react-native';
+import PageHelpButton from '@/features/help/PageHelpButton';
+import { useTutorialTarget } from '@/features/help/TutorialProvider';
+import { TREND_HELP_TITLE } from '@/features/help/helpContent';
 import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -167,9 +171,9 @@ function Fileira({ children, onLargura }: { children: ReactNode; onLargura: (w: 
   );
 }
 
-function Barras({ titulo, itens, tone }: { titulo: string; itens: { nome: string; count: number; pct: number }[]; tone: BarTone }) {
+function Barras({ titulo, itens, tone, cardRef }: { titulo: string; itens: { nome: string; count: number; pct: number }[]; tone: BarTone; cardRef?: Ref<View> }) {
   return (
-    <Card padding="sm" className="gap-4">
+    <Card ref={cardRef} padding="sm" className="gap-4">
       <Text variant="heading">{titulo}</Text>
       <BarList items={itens} tone={tone} />
     </Card>
@@ -228,12 +232,21 @@ function ExplicacaoDaTendencia({
 }
 
 export default function InsightsScreen() {
+  const scrollRef = useRef<ScrollView>(null);
+  const frequencyTarget = useTutorialTarget('insights-frequency', scrollRef);
+  const intensityTarget = useTutorialTarget('insights-intensity', scrollRef);
+  const durationTarget = useTutorialTarget('insights-duration', scrollRef);
+  const factorsTarget = useTutorialTarget('insights-factors', scrollRef);
+  const symptomsTarget = useTutorialTarget('insights-symptoms', scrollRef);
+  const medicationsTarget = useTutorialTarget('insights-medications', scrollRef);
+
   const router = useRouter();
   const { data, loading, error, refetch } = useInsights();
   const { analysis, loading: analysisLoading, error: analysisError, generate } = useQualitativeAnalysis();
   const [larguraDaFileira, setLarguraDaFileira] = useState(0);
   const [tendenciaAberta, setTendenciaAberta] = useState(false);
   const tendenciaRef = useRef<View>(null);
+  const trendTarget = useTutorialTarget('insights-trend', scrollRef, tendenciaRef);
 
   const larguraDoCartao = larguraDaFileira > 0 ? (larguraDaFileira - GAP_DA_FILEIRA) / 2 : 0;
 
@@ -282,8 +295,8 @@ export default function InsightsScreen() {
   const gatilho = data.topTriggers[0]?.nome ?? '—';
 
   return (
-    <Screen scroll>
-      <ScreenHeader title="Insights" />
+    <Screen scroll scrollRef={scrollRef}>
+      <ScreenHeader title="Insights" action={<PageHelpButton page="insights" label="Ajuda de Insights" />} />
 
       <View className="gap-4">
         <Fileira onLargura={setLarguraDaFileira}>
@@ -292,12 +305,14 @@ export default function InsightsScreen() {
             valor={decimal(data.crisesPerMonth)}
             unidade="crises"
             rotulo="Média de crises / mês"
+            cardRef={frequencyTarget}
             largura={larguraDoCartao}
           />
           <Numero
             icon={Activity}
             valor={data.avgIntensity !== null ? decimal(data.avgIntensity) : '—'}
             rotulo="Intensidade média"
+            cardRef={intensityTarget}
             largura={larguraDoCartao}
           />
         </Fileira>
@@ -307,6 +322,7 @@ export default function InsightsScreen() {
             icon={Clock}
             valor={data.avgDurationHours !== null ? duracao(data.avgDurationHours) : '—'}
             rotulo="Duração média"
+            cardRef={durationTarget}
             largura={larguraDoCartao}
           />
           <Numero
@@ -316,16 +332,16 @@ export default function InsightsScreen() {
             rotulo="Tendência"
             largura={larguraDoCartao}
             onPress={data.trend ? () => setTendenciaAberta(true) : undefined}
-            cardRef={tendenciaRef}
+            cardRef={trendTarget}
           />
         </Fileira>
 
-        <Card padding="sm">
-          <View className="flex-row items-center gap-3" accessible accessibilityLabel={`Gatilho número 1: ${gatilho}`}>
+        <Card ref={factorsTarget} padding="sm">
+          <View className="flex-row items-center gap-3" accessible accessibilityLabel={`Fator mais registrado: ${gatilho}`}>
             <IconBadge icon={Zap} tone="attention" />
             <View className="flex-1">
               <Text variant="caption" weight="semibold" tone="muted">
-                Gatilho #1
+                Fator mais registrado
               </Text>
               <Text variant="heading">{gatilho}</Text>
             </View>
@@ -334,10 +350,10 @@ export default function InsightsScreen() {
 
         {data.sono ? <CartaoDeSono sono={data.sono} /> : null}
 
-        {data.topTriggers.length > 0 ? <Barras titulo="Todos os gatilhos" itens={data.topTriggers} tone="attention" /> : null}
-        {data.topSintomas.length > 0 ? <Barras titulo="Sintomas comuns" itens={data.topSintomas} tone="secondary" /> : null}
+        {data.topTriggers.length > 0 ? <Barras titulo="Fatores registrados" itens={data.topTriggers} tone="attention" /> : null}
+        {data.topSintomas.length > 0 ? <Barras cardRef={symptomsTarget} titulo="Sintomas comuns" itens={data.topSintomas} tone="secondary" /> : null}
         {data.topMedicamentos.length > 0 ? (
-          <Barras titulo="Medicamentos" itens={data.topMedicamentos} tone="primary" />
+          <Barras cardRef={medicationsTarget} titulo="Medicamentos" itens={data.topMedicamentos} tone="primary" />
         ) : null}
 
         {SERVIDOR_DE_IA_DISPONIVEL ? (
@@ -378,7 +394,7 @@ export default function InsightsScreen() {
 
       <Dialog
         visible={tendenciaAberta}
-        title="Entendendo a tendência"
+        title={TREND_HELP_TITLE}
         onClose={() => setTendenciaAberta(false)}
         returnFocusTo={tendenciaRef}
         botaoFechar

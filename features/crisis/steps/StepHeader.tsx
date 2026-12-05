@@ -1,5 +1,7 @@
+import type { RefObject } from 'react';
 import { CircleQuestionMark, X } from 'lucide-react-native';
 import { View } from 'react-native';
+import Button from '@/components/ui/Button';
 import IconButton from '@/components/ui/IconButton';
 import ProgressSteps from '@/components/ui/ProgressSteps';
 import Text from '@/components/ui/Text';
@@ -18,9 +20,10 @@ interface StepHeaderProps {
   onClose: () => void;
   onHelp?: () => void;
   helpLabel?: string;
+  helpRef?: RefObject<View | null>;
 }
 
-export default function StepHeader({ currentStep, onClose, onHelp, helpLabel }: StepHeaderProps) {
+export default function StepHeader({ currentStep, onClose, onHelp, helpLabel, helpRef }: StepHeaderProps) {
   const stepName = STEP_NAMES[currentStep] ?? '';
 
   return (
@@ -38,7 +41,7 @@ export default function StepHeader({ currentStep, onClose, onHelp, helpLabel }: 
           {currentStep}/{TOTAL_STEPS} · {stepName}
         </Text>
         {onHelp ? (
-          <IconButton icon={CircleQuestionMark} accessibilityLabel={helpLabel ?? 'Ajuda'} onPress={onHelp} />
+          <Button ref={helpRef} title="Ajuda" size="md" variant="ghost" icon={CircleQuestionMark} accessibilityLabel={helpLabel ?? 'Ajuda'} onPress={onHelp} />
         ) : (
           <View className="w-12" />
         )}

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Keyboard, ScrollView, View } from 'react-native';
+import { updateScrollMetrics } from './scrollMetrics';
 
 type Revelar = (alvo: RefObject<View | null>) => void;
 
@@ -13,16 +14,19 @@ const FOLGA = 16;
 
 export interface KeyboardAwareScrollProps {
   children: ReactNode;
+  externalRef?: RefObject<ScrollView | null>;
   className?: string;
   contentContainerClassName?: string;
 }
 
 export default function KeyboardAwareScroll({
   children,
+  externalRef,
   className = '',
   contentContainerClassName = '',
 }: KeyboardAwareScrollProps) {
-  const scrollRef = useRef<ScrollView>(null);
+  const internalRef = useRef<ScrollView>(null);
+  const scrollRef = externalRef ?? internalRef;
   const deslocamento = useRef(0);
   const topoDoTeclado = useRef<number | null>(null);
   const alvoRef = useRef<RefObject<View | null> | null>(null);
@@ -38,7 +42,7 @@ export default function KeyboardAwareScroll({
         scrollRef.current?.scrollTo({ y: deslocamento.current + excesso, animated: true });
       }
     });
-  }, []);
+  }, [scrollRef]);
 
   const revelar = useCallback<Revelar>(
     (alvo) => {
@@ -79,8 +83,15 @@ export default function KeyboardAwareScroll({
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={16}
+        onLayout={externalRef ? ({ nativeEvent }) => {
+          updateScrollMetrics(scrollRef.current, { viewportHeight: nativeEvent.layout.height });
+        } : undefined}
+        onContentSizeChange={externalRef ? (_width, height) => {
+          updateScrollMetrics(scrollRef.current, { contentHeight: height });
+        } : undefined}
         onScroll={(e) => {
           deslocamento.current = e.nativeEvent.contentOffset.y;
+          if (externalRef) updateScrollMetrics(scrollRef.current, { y: deslocamento.current });
         }}
       >
         {children}

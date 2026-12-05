@@ -1,3 +1,7 @@
+import type { ScrollView } from 'react-native';
+import { useRef } from 'react';
+import PageHelpButton from '@/features/help/PageHelpButton';
+import { useTutorialTarget } from '@/features/help/TutorialProvider';
 import { useState, useCallback } from 'react';
 import { View, LayoutAnimation, Platform, UIManager } from 'react-native';
 import { AlertCircle, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react-native';
@@ -55,6 +59,11 @@ function Numero({ valor, rotulo }: { valor: string; rotulo: string }) {
 }
 
 export default function CalendarScreen() {
+  const scrollRef = useRef<ScrollView>(null);
+  const monthTarget = useTutorialTarget('history-month', scrollRef);
+  const daysTarget = useTutorialTarget('history-day', scrollRef);
+  const summaryTarget = useTutorialTarget('history-summary', scrollRef);
+
   const today = new Date();
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth());
@@ -124,14 +133,14 @@ export default function CalendarScreen() {
     .join(' · ');
 
   return (
-    <Screen scroll>
-      <ScreenHeader title="Histórico" subtitle="Consulte suas crises e eventos registrados em cada dia." />
+    <Screen scroll scrollRef={scrollRef}>
+      <ScreenHeader title="Histórico" subtitle="Consulte suas crises e eventos registrados em cada dia." action={<PageHelpButton page="history" label="Ajuda do Histórico" />} />
 
       <View className="gap-6">
         <StuckQueueNotice />
 
         <View className="gap-2">
-          <View className="flex-row items-center gap-2">
+          <View ref={monthTarget} collapsable={false} className="flex-row items-center gap-2">
             <IconButton icon={ChevronLeft} accessibilityLabel="Mês anterior" tone="content" filled onPress={goToPrevMonth} />
             <Text variant="heading" className="flex-1 text-center" accessibilityLiveRegion="polite">
               {MONTH_NAMES[month]} {year}
@@ -150,7 +159,7 @@ export default function CalendarScreen() {
           {loading ? (
             <LoadingState label="Carregando o mês…" />
           ) : (
-            <View className="gap-1">
+            <View ref={daysTarget} collapsable={false} className="gap-1">
               {semanas.map((semana, s) => (
                 <View key={s} className="flex-row">
                   {semana.map((day, i) => {
@@ -252,7 +261,7 @@ export default function CalendarScreen() {
 
         {!loading && totalCrises > 0 ? (
           <View>
-            <Card padding="sm" className="gap-3">
+            <Card ref={summaryTarget} padding="sm" className="gap-3">
               <Text variant="heading">Resumo do mês</Text>
               <View className="flex-row gap-3">
                 <Numero valor={String(totalCrises)} rotulo="Número de crises" />
