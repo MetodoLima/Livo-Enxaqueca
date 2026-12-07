@@ -1,3 +1,5 @@
+import PageHelpButton from '@/features/help/PageHelpButton';
+import { useTutorialTarget } from '@/features/help/TutorialProvider';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import Dialog from '@/components/ui/Dialog';
@@ -16,6 +18,7 @@ import CrisisCard, { type EstadoDaCrise } from '@/features/home/components/Crisi
 import DayTile, { type Ilustracao } from '@/features/home/components/DayTile';
 import SleepDialog from '@/features/home/components/SleepDialog';
 import WaterDialog from '@/features/home/components/WaterDialog';
+import { VOICE_HELP } from '@/features/help/helpContent';
 import { useVoiceToText } from '@/hooks/useVoiceToText';
 import {
   duracaoSono,
@@ -33,7 +36,7 @@ import { isSttModelDownloaded, STT_MODEL_SIZE_LABEL } from '@/services/onDeviceC
 import { useRouter } from 'expo-router';
 import { CalendarDays, Check, Droplets, Mic, Moon, Send, StopCircle, TrendingDown } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Image, TouchableOpacity, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Image, TouchableOpacity, View, type ScrollView } from 'react-native';
 
 const VAO_DOS_CARTOES = 12;
 
@@ -83,8 +86,16 @@ export default function HomeScreen() {
   const [larguraDaFileira, setLarguraDaFileira] = useState(0);
   const aguaRef = useRef<View>(null);
   const sonoRef = useRef<View>(null);
+  const scrollRef = useRef<ScrollView>(null);
+  const moodTarget = useTutorialTarget('home-mood', scrollRef);
+  const noteTarget = useTutorialTarget('home-note', scrollRef);
+  const habitsTarget = useTutorialTarget('home-habits', scrollRef);
+  const crisisTarget = useTutorialTarget('home-crisis', scrollRef);
+  const voiceHelpRef = useRef<View>(null);
+  const [voiceHelpOpen, setVoiceHelpOpen] = useState(false);
   const micRef = useRef<View>(null);
   const enviarRef = useRef<View>(null);
+  const sendTarget = useTutorialTarget('home-send', scrollRef, enviarRef);
   const [confirmandoModelo, setConfirmandoModelo] = useState(false);
   const [erroVisivel, setErroVisivel] = useState(false);
   const [erroAoSalvar, setErroAoSalvar] = useState<{
@@ -273,7 +284,7 @@ export default function HomeScreen() {
   const ladoDoCartao = Math.floor((larguraDaFileira - VAO_DOS_CARTOES) / 2);
 
   return (
-    <Screen scroll>
+    <Screen scroll scrollRef={scrollRef}>
       <View className="mb-0 mt-4 flex-row items-center justify-between gap-4">
         <View className="flex-1">
           <Text variant="heading" weight="regular" tone="muted" accessibilityRole="text">
@@ -283,6 +294,7 @@ export default function HomeScreen() {
             {user?.user_metadata?.name ? `${user.user_metadata.name}!` : 'Visitante!'}
           </Text>
         </View>
+        <PageHelpButton page="home" label="Ajuda da tela Início" />
       </View>
 
       <View>
@@ -305,14 +317,14 @@ export default function HomeScreen() {
             Como você está agora?
           </Text>
 
-          <View className="mt-4">
+          <View ref={moodTarget} collapsable={false} className="mt-4">
             <MoodSelector
               selected={selectedMood}
               onSelect={(mood) => setSelectedMood(mood === selectedMood ? null : mood)}
             />
           </View>
-
           <TextField
+            fieldBoxRef={noteTarget}
             label="Relato"
             value={relato}
             onChangeText={setRelato}
@@ -362,9 +374,20 @@ export default function HomeScreen() {
               )
             }
           />
-
+          {voiceAvailable ? (
+            <Button
+              ref={voiceHelpRef}
+              title={VOICE_HELP.title}
+              size="md"
+              className="self-end"
+              variant="ghost"
+              disabled={isRecordingVoice || isTranscribing}
+              onPress={() => setVoiceHelpOpen(true)}
+            />
+          ) : null}
           <Button
-            ref={enviarRef}
+            ref={sendTarget}
+            className="mt-8"
             title={saved ? savedMessage : 'Enviar'}
             variant="secondary"
             icon={saved ? Check : Send}
@@ -375,7 +398,6 @@ export default function HomeScreen() {
               !saved && !temMudanca ? 'Escolha um humor ou escreva um relato para enviar' : undefined
             }
             onPress={handleEnviar}
-            className="mt-8"
           />
         </Card>
       </View>
@@ -384,6 +406,8 @@ export default function HomeScreen() {
         Como foi seu dia
       </Text>
       <View
+        ref={habitsTarget}
+        collapsable={false}
         onLayout={(e) => setLarguraDaFileira(e.nativeEvent.layout.width)}
         className="mt-4 flex-row justify-between"
       >
@@ -416,7 +440,7 @@ export default function HomeScreen() {
       </View>
 
       <View className="mt-6">
-        <CrisisCard estado={estadoDaCrise} onRegistrar={() => router.push('/record-crisis')} />
+        <CrisisCard registerTarget={crisisTarget} estado={estadoDaCrise} onRegistrar={() => router.push('/record-crisis')} />
       </View>
 
       <View className="mt-6 flex-row gap-3">
@@ -455,6 +479,18 @@ export default function HomeScreen() {
         onConfirm={confirmarSono}
         returnFocusTo={sonoRef}
       />
+      <Dialog
+        visible={voiceAvailable && voiceHelpOpen}
+        title={VOICE_HELP.title}
+        onClose={() => setVoiceHelpOpen(false)}
+        returnFocusTo={voiceHelpRef}
+        footer={<Button title="Entendi" onPress={() => setVoiceHelpOpen(false)} />}
+      >
+        <View className="gap-2">
+          {VOICE_HELP.items.map((item, index) => <Text key={item}>{index + 1}. {item}</Text>)}
+        </View>
+      </Dialog>
+
       <Dialog
         visible={confirmandoModelo}
         title="Baixar modelo de voz?"

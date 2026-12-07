@@ -5,7 +5,7 @@ import Text, { type TextTone } from '@/components/ui/Text';
 import { useColorPalette } from '@/contexts/ColorThemeContext';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
-export type ButtonSize = 'md' | 'lg';
+export type ButtonSize = 'compact' | 'md' | 'lg';
 export type ButtonShape = 'rounded' | 'pill';
 
 const CONTAINER: Record<ButtonVariant, string> = {
@@ -28,6 +28,7 @@ const SHAPE: Record<ButtonShape, string> = {
 };
 
 const SIZE: Record<ButtonSize, string> = {
+  compact: 'min-h-12 min-w-12 px-3 py-2',
   md: 'min-h-12 px-5 py-2',
   lg: 'min-h-14 px-6 py-3',
 };
@@ -88,7 +89,7 @@ export default function Button({
         <>
           {Icon && iconPosition === 'start' && <Icon size={20} color={iconColor[variant]} />}
           {iconOnly ? null : (
-            <Text variant="body" weight="semibold" tone={LABEL_TONE[variant]} className="text-center">
+            <Text variant="body" weight="semibold" tone={LABEL_TONE[variant]} className={size === 'compact' ? 'shrink text-center' : 'text-center'}>
               {title}
             </Text>
           )}

@@ -1,5 +1,8 @@
+import { recordFormActions } from '@/features/help/tutorialStorage';
+import { useOpenTutorial, useTutorialStep, useTutorialTarget } from '@/features/help/TutorialProvider';
+import { RECORD_TUTORIAL_STEPS } from '@/features/help/helpContent';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { View, AccessibilityInfo } from 'react-native';
+import { View, AccessibilityInfo, type ScrollView } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import Button from '@/components/ui/Button';
@@ -9,9 +12,8 @@ import Text from '@/components/ui/Text';
 import { createEmptyCrisis, type CrisisRecord } from '@/types/crisis';
 import { CHAVE_DO_RASCUNHO_DE_CRISE as DRAFT_KEY, useCrisis } from '@/contexts/CrisisContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { crisisRepository, setupRepository, userRepository } from '@/repositories';
+import { setupRepository, userRepository } from '@/repositories';
 
-import HelpModal from '@/features/crisis/components/HelpModal';
 import StepHeader, { STEP_NAMES } from '@/features/crisis/steps/StepHeader';
 import StepFooter from '@/features/crisis/steps/StepFooter';
 import StepTime, { problemasDoHorario } from '@/features/crisis/steps/StepTime';
@@ -21,36 +23,6 @@ import StepSymptoms from '@/features/crisis/steps/StepSymptoms';
 import StepMedication from '@/features/crisis/steps/StepMedication';
 
 type Step = 1 | 2 | 3 | 4 | 5;
-
-interface Ajuda {
-  title: string;
-  message: string;
-  label: string;
-}
-
-const AJUDA: Partial<Record<Step, Ajuda>> = {
-  1: {
-    title: 'Horário da crise',
-    message: 'Informe quando a dor começou. Se já passou, defina também o fim.',
-    label: 'Ajuda sobre o horário da crise',
-  },
-  2: {
-    title: 'Nível da dor',
-    message: 'Use a escala de 0 a 10. Arraste o controle ou toque na barra para posicionar.',
-    label: 'Ajuda sobre o nível da dor',
-  },
-  4: {
-    title: 'Sintomas',
-    message: 'Selecione todos os sintomas que você está sentindo. Toque novamente para desmarcar.',
-    label: 'Ajuda sobre os sintomas',
-  },
-  5: {
-    title: 'Medicamentos',
-    message: 'Se não tomou, toque em "Não tomei nenhum". Você pode adicionar medicamentos personalizados abaixo.',
-    label: 'Ajuda sobre medicamentos',
-  },
-};
-
 
 function motivoDoBloqueio(step: Step, crisis: CrisisRecord): string | undefined {
   if (step === 1) {
@@ -67,9 +39,16 @@ export default function RecordCrisisScreen() {
   const [currentStep, setCurrentStep] = useState<Step>(1);
   const [crisis, setCrisis] = useState<CrisisRecord>(createEmptyCrisis);
   const [showExitModal, setShowExitModal] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
-  const [primeiraCrise, setPrimeiraCrise] = useState(false);
-  const ajudaAutomaticaMostrada = useRef(false);
+  const helpRef = useRef<View>(null);
+  const tourStep = useTutorialStep('record');
+  const recordStep = tourStep === undefined ? undefined : RECORD_TUTORIAL_STEPS[tourStep];
+  const displayedStep = recordStep?.formStep ?? currentStep;
+  const openTutorial = useOpenTutorial();
+  const scrollRef = useRef<ScrollView>(null);
+  const formTarget = useTutorialTarget(recordStep?.id ?? '', scrollRef);
+  const startTimeTarget = useTutorialTarget(RECORD_TUTORIAL_STEPS[0].id, scrollRef);
+  const endTimeTarget = useTutorialTarget(RECORD_TUTORIAL_STEPS[1].id, scrollRef);
+  const controlRef = recordStep ? formTarget : undefined;
   const [restored, setRestored] = useState(false);
   const [suggestions, setSuggestions] = useState<{ userId: string; names: string[] }>();
   const router = useRouter();
@@ -124,25 +103,6 @@ export default function RecordCrisisScreen() {
     AsyncStorage.setItem(DRAFT_KEY, JSON.stringify({ ...crisis, _step: currentStep })).catch(() => {});
   }, [crisis, currentStep, restored]);
 
-  useEffect(() => {
-    let cancelado = false;
-    crisisRepository
-      .lastEndedAt()
-      .then((ultimoFim) => {
-        if (!cancelado) setPrimeiraCrise(ultimoFim === null);
-      })
-      .catch(() => {});
-    return () => {
-      cancelado = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (currentStep !== 2 || !primeiraCrise || ajudaAutomaticaMostrada.current) return;
-    ajudaAutomaticaMostrada.current = true;
-    setShowHelp(true);
-  }, [currentStep, primeiraCrise]);
-
   const clearDraft = useCallback(() => {
     AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
   }, []);
@@ -190,22 +150,23 @@ export default function RecordCrisisScreen() {
     router.back();
   }, [router, clearDraft]);
 
+  const formActions = recordFormActions(tourStep !== undefined, updateCrisis, goNext);
   const renderStep = () => {
-    switch (currentStep) {
+    switch (displayedStep) {
       case 1:
-        return <StepTime data={crisis} onChange={updateCrisis} onNext={goNext} />;
+        return <StepTime data={crisis} startRef={startTimeTarget} endRef={endTimeTarget} {...formActions} />;
       case 2:
-        return <StepIntensity data={crisis} onChange={updateCrisis} onNext={goNext} />;
+        return <StepIntensity data={crisis} controlRef={controlRef} {...formActions} />;
       case 3:
-        return <StepLocation data={crisis} onChange={updateCrisis} onNext={goNext} />;
+        return <StepLocation data={crisis} controlRef={controlRef} {...formActions} />;
       case 4:
-        return <StepSymptoms data={crisis} onChange={updateCrisis} onNext={goNext} />;
+        return <StepSymptoms data={crisis} controlRef={controlRef} {...formActions} />;
       case 5:
         return (
           <StepMedication
             data={crisis}
-            onChange={updateCrisis}
-            onNext={goNext}
+            controlRef={controlRef}
+            {...formActions}
             suggestedMedications={suggestions?.userId === userId ? suggestions?.names : undefined}
           />
         );
@@ -214,12 +175,12 @@ export default function RecordCrisisScreen() {
     }
   };
 
-  const ajuda = AJUDA[currentStep];
   const motivo = motivoDoBloqueio(currentStep, crisis);
 
   return (
     <Screen
-      scroll={currentStep !== 2}
+      scroll={displayedStep !== 2}
+      scrollRef={scrollRef}
       className="gap-6 pt-4"
       footer={
         <StepFooter
@@ -231,22 +192,14 @@ export default function RecordCrisisScreen() {
       }
     >
       <StepHeader
-        currentStep={currentStep}
+        currentStep={displayedStep}
         onClose={handleClose}
-        onHelp={ajuda ? () => setShowHelp(true) : undefined}
-        helpLabel={ajuda?.label}
+        onHelp={openTutorial ? () => openTutorial('record', helpRef) : undefined}
+        helpLabel="Ajuda do registro de crise"
+        helpRef={helpRef}
       />
 
       {renderStep()}
-
-      {ajuda ? (
-        <HelpModal
-          visible={showHelp}
-          onClose={() => setShowHelp(false)}
-          title={ajuda.title}
-          message={ajuda.message}
-        />
-      ) : null}
 
       <Dialog
         visible={showExitModal}
