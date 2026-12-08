@@ -91,6 +91,7 @@ dia nada é herdado.
 | Sessão do Supabase | AsyncStorage | da conta |
 | Configuração dos lembretes de adesão | AsyncStorage, `livo.adherence-reminders.v1.<id>` | da conta |
 | Lembretes de adesão agendados e já mostrados | notificações do sistema, id `adherence-reminder:<id>:<data>` | da conta |
+| Token de push deste aparelho e a conta dona | AsyncStorage, `livo.push_token.v1` | da conta |
 | Aparência | AsyncStorage, `livo.preferencias.v1` | do aparelho |
 
 **Apagar dados deste aparelho**, em Configurações, apaga tudo da tabela, menos a Aparência,
@@ -104,12 +105,37 @@ está na #146.
 Os lembretes de adesão agendados e os que já estão na bandeja são cancelados ao apagar e
 também ao sair da conta, então uma conta nunca recebe lembrete de outra.
 
+O token de push é desativado no servidor e apagado do aparelho ao sair da conta e ao apagar
+os dados do aparelho.
+
 Quem guardar um dado novo no aparelho atualiza esta tabela e o `apagarDadosDoAparelho`, em
 `services/deviceWipe.ts`.
 
 A tela de Configurações lê a sincronização pela `useSync()`: `fila`, `ultimaSincronizacao`
 (o fim do último pull bem-sucedido) e `sincronizarAgora()`, que devolve a fila depois de
 sincronizar, ou `null` se falhar.
+
+## Dados guardados no servidor para os alertas climáticos
+
+| O quê | Tabela | Quem lê e grava | Quando sai |
+|---|---|---|---|
+| Preferência do alerta | `preferencias_notificacao` | a pessoa, só a própria linha; a Edge Function lê | continua, ligada ou desligada |
+| Localização aproximada, 2 casas decimais (cerca de 1 km), só a última | `localizacao_usuario` | a pessoa grava e apaga a própria; a Edge Function lê | ao desligar o alerta, ao sair da conta e ao apagar os dados do aparelho |
+| Token de push e plataforma | `dispositivos_push` | a pessoa, pela função `registrar_dispositivo_push`; a Edge Function lê | desativado ao sair da conta e ao apagar os dados do aparelho |
+| Alertas enviados | `historico_alertas_clima` | só a Edge Function (`service_role`) | continua |
+
+A cada 3 horas, o workflow `weather-alerts.yml` chama a Edge Function `check-weather-alerts`.
+Ela agrupa as pessoas por região (0,1°, cerca de 11 km), consulta a sensação térmica na
+Open-Meteo e envia push a quem estiver acima de 35 °C, no máximo um alerta a cada 24 horas.
+Localização com mais de 24 horas é ignorada, e o app só a atualiza quando é aberto, a cada 6
+horas. Quem não abre o app por um dia para de receber alertas, e a tela de Lembretes diz
+isso.
+
+Um token só fica ativo em uma conta: quando outra conta registra o mesmo aparelho,
+`registrar_dispositivo_push` desativa o token nas demais, então um aparelho nunca recebe
+alerta de outra conta.
+
+Quem guardar um dado novo no servidor atualiza esta tabela.
 
 ## Regras
 
@@ -164,6 +190,15 @@ sincronizar, ou `null` se falhar.
     funcionalidade inteira, sem apagar o código: o complemento da crise em andamento
     (`ActiveCrisisScreen`) e a análise qualitativa dos Insights. Quando o servidor voltar,
     basta trocar o valor.
+
+11. **Os alertas climáticos ficam atrás de `ALERTAS_CLIMA_DISPONIVEL`.** A constante mora
+    em `lib/notifications.ts` e hoje vale `false`, porque o push no Android depende do
+    Firebase e o envio depende da Edge Function `check-weather-alerts`, do workflow e dos
+    segredos, que ainda não estão todos configurados. Enquanto for `false`, a tela de
+    Lembretes esconde o cartão do clima, e o app não atualiza a localização nem registra o
+    token de push, sem apagar o código. Ao sair da conta, o app ainda desativa um token que
+    já esteja guardado e apaga a localização no servidor. Quando tudo estiver configurado e
+    a migração 20261208120000 estiver aplicada, basta trocar o valor.
 
 ## Design system
 
@@ -264,7 +299,7 @@ Alguns comportamentos que não aparecem no nome:
   rótulo curto, como "Segunda-feira" no chip "Seg" dos lembretes.
 - `SwitchRow` é o interruptor em cartão: título, descrição e o `Switch` nas cores dos
   tokens. O título vira o nome falado e a descrição vira a dica. A Segurança e a Aparência
-  usam.
+  usam. Aceita `disabledHint`, a dica falada quando está desabilitado (DS16).
 - `MenuItem` é o item de menu em cartão: `IconBadge` neutro, título, descrição e, à direita,
   o chevron (com `onPress`), o chip "Em breve" (`comingSoon`) ou um controle próprio
   (`action`, como o botão de sincronizar). Com `comingSoon` ou `disabled`, o item é

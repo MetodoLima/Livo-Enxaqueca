@@ -27,12 +27,6 @@ function toDispositivoPush(row: DispositivoPushRow): DispositivoPush {
   };
 }
 
-async function exigirUsuarioId(): Promise<number> {
-  const usuarioId = await userRepository.currentUsuarioId();
-  if (usuarioId === null) throw new Error('Perfil do usuario nao encontrado');
-  return usuarioId;
-}
-
 export const pushDeviceRepository: PushDeviceRepository = {
   async list(): Promise<DispositivoPush[]> {
     const usuarioId = await userRepository.currentUsuarioId();
@@ -52,22 +46,8 @@ export const pushDeviceRepository: PushDeviceRepository = {
     const token = input.expoPushToken.trim();
     if (!token) throw new Error('Expo Push Token invalido');
 
-    const usuarioId = await exigirUsuarioId();
-    const agora = new Date().toISOString();
-
     const { data, error } = await supabase
-      .from('dispositivos_push')
-      .upsert(
-        {
-          user_id: usuarioId,
-          expo_push_token: token,
-          plataforma: input.plataforma,
-          ativo: true,
-          updated_at: agora,
-        },
-        { onConflict: 'user_id,expo_push_token' },
-      )
-      .select('id, expo_push_token, plataforma, ativo, created_at, updated_at')
+      .rpc('registrar_dispositivo_push', { p_token: token, p_plataforma: input.plataforma })
       .single<DispositivoPushRow>();
 
     if (error) throw error;

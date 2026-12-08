@@ -195,15 +195,5 @@ export interface SalvarLocalizacaoInput {
 export interface UserLocationRepository {
   get(): Promise<LocalizacaoUsuario | null>;
   save(input: SalvarLocalizacaoInput): Promise<LocalizacaoUsuario>;
-}
-
-export interface HistoricoAlertaClima {
-  id: string;
-  tipoAlerta: string;
-  sensacaoTermica: number;
-  enviadoEm: string;
-}
-
-export interface WeatherAlertHistoryRepository {
-  listRecent(limit?: number): Promise<HistoricoAlertaClima[]>;
+  remove(): Promise<void>;
 }

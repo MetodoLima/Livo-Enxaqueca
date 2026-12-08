@@ -31,6 +31,7 @@ import {
   type Weekday,
 } from '@/features/reminders/adherenceConfig';
 import { useWeatherAlerts } from '@/features/reminders/useWeatherAlerts';
+import { ALERTAS_CLIMA_DISPONIVEL } from '@/lib/notifications';
 
 const SEM_SUPORTE = 'Os lembretes ainda não funcionam nesta versão do app';
 
@@ -223,98 +224,105 @@ export default function RemindersScreen() {
           </View>
         </Card>
 
-        <Card padding="md" className="gap-4">
-          <View className="flex-row items-center gap-3">
-            <IconBadge icon={CloudSun} tone="attention" />
-            <View className="flex-1 gap-1">
-              <Text variant="heading">Alertas relacionados ao clima</Text>
-              <Text variant="caption" tone="muted">
-                Condições climáticas da sua região
-              </Text>
+        {ALERTAS_CLIMA_DISPONIVEL ? (
+          <Card padding="md" className="gap-4">
+            <View className="flex-row items-center gap-3">
+              <IconBadge icon={CloudSun} tone="attention" />
+              <View className="flex-1 gap-1">
+                <Text variant="heading">Alertas relacionados ao clima</Text>
+                <Text variant="caption" tone="muted">
+                  Condições climáticas da sua região
+                </Text>
+              </View>
             </View>
-          </View>
 
-          <Text>
-            Avisos sobre mudanças e extremos climáticos que podem ser relevantes para o acompanhamento da enxaqueca.
-          </Text>
-
-          <Notice icon={ThermometerSun} tone="attention">
-            Exemplo: Alerta de calor! A sensação térmica prevista é de 40 °C. Fique atento às condições climáticas e mantenha-se hidratado.
-          </Notice>
-
-          <View className="flex-row items-center gap-2">
-            <MapPin size={16} color={roles.contentMuted} />
-            <Text variant="caption" tone="muted" className="flex-1">
-              Os alertas considerarão as condições climáticas da sua localização aproximada.
+            <Text>
+              Avisos sobre mudanças e extremos climáticos que podem ser relevantes para o acompanhamento da enxaqueca.
             </Text>
-          </View>
 
-          {!isOnline ? (
-            <Notice icon={WifiOff} tone="attention">
-              Sem internet. Conecte-se para ativar ou desativar os alertas climáticos.
+            <Notice icon={ThermometerSun} tone="attention">
+              Exemplo: Alerta de calor! A sensação térmica prevista é de 40 °C. Fique atento às condições climáticas e mantenha-se hidratado.
             </Notice>
-          ) : null}
 
-          {erroCarga ? (
-            <View className="gap-3">
-              <Notice icon={CircleAlert} tone="danger">
-                {erroCarga}
-              </Notice>
-              <Button title="Tentar novamente" variant="secondary" onPress={() => void recarregar()} />
-            </View>
-          ) : carregando ? (
-            <View
-              accessible
-              accessibilityRole="progressbar"
-              accessibilityLabel="Carregando preferência de alertas climáticos"
-              className="min-h-12 flex-row items-center justify-center gap-3 py-2"
-            >
-              <ActivityIndicator size="small" color={roles.primary} />
-              <Text variant="caption" tone="muted">
-                Carregando configuração...
+            <View className="flex-row items-center gap-2">
+              <MapPin size={16} color={roles.contentMuted} />
+              <Text variant="caption" tone="muted" className="flex-1">
+                Os alertas usam sua localização aproximada da última vez que você abriu o Livo. Se o app ficar mais de um dia sem ser aberto, os alertas param até você abrir de novo.
               </Text>
             </View>
-          ) : (
-            <View className="gap-3">
-              <SwitchRow
-                label="Alertas de calor intenso"
-                description={atualizando ? 'Atualizando configuração...' : 'Receba avisos quando houver calor intenso na sua região'}
-                value={climaAtivo}
-                onValueChange={(valor) => void alternar(valor)}
-                disabled={atualizando || !isOnline}
-              />
 
-              {atualizando ? (
-                <View
-                  accessible
-                  accessibilityRole="progressbar"
-                  accessibilityLabel="Salvando preferência de alertas climáticos"
-                  className="flex-row items-center gap-2"
-                >
-                  <ActivityIndicator size="small" color={roles.primary} />
-                  <Text variant="caption" tone="muted">
-                    Configurando permissões e localização...
-                  </Text>
-                </View>
-              ) : null}
+            {!isOnline ? (
+              <Notice icon={WifiOff} tone="attention">
+                Sem internet. Conecte-se para ativar ou desativar os alertas climáticos.
+              </Notice>
+            ) : null}
 
-              {aviso ? (
-                <View className="gap-3">
-                  <Notice icon={CircleAlert} tone="attention">
-                    {aviso}
-                  </Notice>
-                  {precisaConfiguracoes ? (
-                    <Button
-                      title="Abrir configurações do aparelho"
-                      variant="secondary"
-                      onPress={abrirConfiguracoes}
-                    />
-                  ) : null}
-                </View>
-              ) : null}
-            </View>
-          )}
-        </Card>
+            {erroCarga ? (
+              <View className="gap-3">
+                <Notice icon={CircleAlert} tone="danger">
+                  {erroCarga}
+                </Notice>
+                <Button title="Tentar novamente" variant="secondary" onPress={() => void recarregar()} />
+              </View>
+            ) : carregando ? (
+              <View
+                accessible
+                accessibilityRole="progressbar"
+                accessibilityLabel="Carregando preferência de alertas climáticos"
+                className="min-h-12 flex-row items-center justify-center gap-3 py-2"
+              >
+                <ActivityIndicator size="small" color={roles.primary} />
+                <Text variant="caption" tone="muted">
+                  Carregando configuração...
+                </Text>
+              </View>
+            ) : (
+              <View className="gap-3">
+                <SwitchRow
+                  label="Alertas de calor intenso"
+                  description={atualizando ? 'Atualizando configuração...' : 'Receba avisos quando houver calor intenso na sua região'}
+                  value={climaAtivo}
+                  onValueChange={(valor) => void alternar(valor)}
+                  disabled={atualizando || !isOnline}
+                  disabledHint={
+                    !isOnline
+                      ? 'Precisa de internet. Conecte-se para ativar ou desativar os alertas'
+                      : 'Aguarde, salvando sua escolha'
+                  }
+                />
+
+                {atualizando ? (
+                  <View
+                    accessible
+                    accessibilityRole="progressbar"
+                    accessibilityLabel="Salvando preferência de alertas climáticos"
+                    className="flex-row items-center gap-2"
+                  >
+                    <ActivityIndicator size="small" color={roles.primary} />
+                    <Text variant="caption" tone="muted">
+                      Configurando permissões e localização...
+                    </Text>
+                  </View>
+                ) : null}
+
+                {aviso ? (
+                  <View className="gap-3">
+                    <Notice icon={CircleAlert} tone="attention">
+                      {aviso}
+                    </Notice>
+                    {precisaConfiguracoes ? (
+                      <Button
+                        title="Abrir configurações do aparelho"
+                        variant="secondary"
+                        onPress={abrirConfiguracoes}
+                      />
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
+            )}
+          </Card>
+        ) : null}
       </View>
     </Screen>
   );

@@ -6,8 +6,8 @@ import {
   atualizarLocalizacaoPersistida,
   solicitarPermissaoLocalizacao,
 } from '@/lib/location';
-import { habilitarNotificacoesPush } from '@/lib/notifications';
-import { notificationPreferencesRepository } from '@/repositories';
+import { ALERTAS_CLIMA_DISPONIVEL, habilitarNotificacoesPush } from '@/lib/notifications';
+import { notificationPreferencesRepository, userLocationRepository } from '@/repositories';
 
 export interface WeatherAlertsState {
   climaAtivo: boolean;
@@ -47,7 +47,7 @@ export function useWeatherAlerts(): WeatherAlertsState {
     const usuarioAlvo = user?.id ?? null;
     activeUserIdRef.current = usuarioAlvo;
 
-    if (!usuarioAlvo) {
+    if (!ALERTAS_CLIMA_DISPONIVEL || !usuarioAlvo) {
       setClimaAtivo(false);
       setErroCarga(null);
       setAviso(null);
@@ -97,6 +97,14 @@ export function useWeatherAlerts(): WeatherAlertsState {
           const salvo = await notificationPreferencesRepository.setClimaAtivo(false);
           if (!podeContinuar()) return;
           setClimaAtivo(salvo.climaAtivo);
+          try {
+            await userLocationRepository.remove();
+          } catch {
+            if (!podeContinuar()) return;
+            setAviso(
+              'Os alertas foram desativados, mas não foi possível apagar sua localização agora. Desative de novo quando estiver com internet.',
+            );
+          }
           AccessibilityInfo.announceForAccessibility('Alertas relacionados ao clima desativados');
           return;
         }
@@ -119,7 +127,7 @@ export function useWeatherAlerts(): WeatherAlertsState {
         if (!resPush.registrado) {
           setClimaAtivo(false);
           if (resPush.motivo === 'dispositivo-sem-suporte') {
-            setAviso('As notificações push exigem um aparelho físico compatível.');
+            setAviso('Os alertas climáticos não funcionam neste aparelho.');
           } else if (resPush.motivo === 'permissao-negada') {
             const bloqueada = resPush.podePerguntarNovamente === false;
             setPrecisaConfiguracoes(bloqueada);
@@ -129,9 +137,9 @@ export function useWeatherAlerts(): WeatherAlertsState {
                 : 'Para receber alertas climáticos, permita o envio de notificações.',
             );
           } else if (resPush.motivo === 'token-indisponivel') {
-            setAviso('Não foi possível obter o identificador de notificações deste aparelho. Tente novamente.');
+            setAviso('Não foi possível preparar as notificações deste aparelho agora. Tente de novo em alguns minutos.');
           } else {
-            setAviso('Não foi possível registrar este aparelho para notificações. Tente novamente.');
+            setAviso('Não foi possível ativar as notificações deste aparelho agora. Tente de novo.');
           }
           return;
         }
@@ -153,6 +161,7 @@ export function useWeatherAlerts(): WeatherAlertsState {
         setClimaAtivo(salvo.climaAtivo);
         AccessibilityInfo.announceForAccessibility('Alertas relacionados ao clima ativados');
       } catch {
+        if (ativar) await userLocationRepository.remove().catch(() => undefined);
         if (!podeContinuar()) return;
         setClimaAtivo(!ativar);
         setAviso(

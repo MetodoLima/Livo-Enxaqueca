@@ -176,7 +176,6 @@ export { sessionRepository } from './remote/sessionRepository';
 export { setupRepository } from './remote/setupRepository';
 export { userLocationRepository } from './remote/userLocationRepository';
 export { userRepository } from './remote/userRepository';
-export { weatherAlertHistoryRepository } from './remote/weatherAlertHistoryRepository';
 
 export type {
   AuthOutcome,
@@ -185,7 +184,6 @@ export type {
   CrisisRepository,
   DailyRecordRepository,
   DispositivoPush,
-  HistoricoAlertaClima,
   HumorId,
   LocalizacaoUsuario,
   MomentRepository,
@@ -211,5 +209,4 @@ export type {
   SonoDoDia,
   UserLocationRepository,
   UserRepository,
-  WeatherAlertHistoryRepository,
 } from './types';

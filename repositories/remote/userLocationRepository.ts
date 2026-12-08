@@ -72,4 +72,12 @@ export const userLocationRepository: UserLocationRepository = {
     if (error) throw error;
     return toLocalizacaoUsuario(data);
   },
+
+  async remove(): Promise<void> {
+    const usuarioId = await userRepository.currentUsuarioId();
+    if (usuarioId === null) return;
+
+    const { error } = await supabase.from('localizacao_usuario').delete().eq('user_id', usuarioId);
+    if (error) throw error;
+  },
 };

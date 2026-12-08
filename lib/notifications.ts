@@ -6,6 +6,8 @@ import { Platform } from 'react-native';
 import { pushDeviceRepository } from '@/repositories/remote/pushDeviceRepository';
 import type { DispositivoPush, PlataformaDispositivo } from '@/repositories/types';
 
+export const ALERTAS_CLIMA_DISPONIVEL = false;
+
 export const CANAL_ALERTAS_CLIMA_ID = 'alertas-clima';
 
 const CHAVE_TOKEN_PUSH = 'livo.push_token.v1';
@@ -36,15 +38,6 @@ type TokenArmazenado = {
   userId: string;
   token: string;
 };
-
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
 
 function mapearStatus(status: Notifications.PermissionStatus): StatusPermissaoNotificacao {
   if (status === Notifications.PermissionStatus.GRANTED) return 'granted';
@@ -205,7 +198,7 @@ export async function habilitarNotificacoesPush(userId: string): Promise<Resulta
 
 export async function desativarTokenPushAtual(): Promise<void> {
   const armazenado = await lerTokenArmazenado();
-  const token = armazenado?.token ?? (await obterExpoPushToken());
+  const token = armazenado?.token ?? (ALERTAS_CLIMA_DISPONIVEL ? await obterExpoPushToken() : null);
 
   if (token) {
     await pushDeviceRepository.deactivateByToken(token).catch(() => undefined);

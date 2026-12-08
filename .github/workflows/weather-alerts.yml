@@ -23,8 +23,8 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           if [ -z "$SUPABASE_URL" ] || [ -z "$CRON_SECRET" ]; then
-            echo "Secrets SUPABASE_URL ou CRON_SECRET nao configurados."
-            exit 1
+            echo "::warning::Secrets SUPABASE_URL ou CRON_SECRET nao configurados. Alertas climaticos nao foram processados."
+            exit 0
           fi
           STATUS=$(curl --silent --show-error --output /tmp/response.json --write-out '%{http_code}' \
             --max-time 60 \

@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useConnectivity } from '@/hooks/useConnectivity';
 import {
+  ALERTAS_CLIMA_DISPONIVEL,
   configurarCanalNotificacoesAndroid,
   consultarPermissaoNotificacao,
   dispositivoSuportaPush,
@@ -22,7 +23,7 @@ export function usePushTokenSync() {
 
   useEffect(() => {
     const userId = user?.id;
-    if (!userId || !dispositivoSuportaPush()) return;
+    if (!ALERTAS_CLIMA_DISPONIVEL || !userId || !dispositivoSuportaPush()) return;
 
     let ativo = true;
 

@@ -3,6 +3,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { useConnectivity } from '@/hooks/useConnectivity';
 import { verificarEAtualizarLocalizacao } from '@/lib/location';
+import { ALERTAS_CLIMA_DISPONIVEL } from '@/lib/notifications';
 
 export function useLocationSync() {
   const { user } = useAuth();
@@ -16,6 +17,7 @@ export function useLocationSync() {
   const tentarSincronizar = useCallback(async () => {
     const usuarioAlvo = activeUserIdRef.current;
     if (
+      !ALERTAS_CLIMA_DISPONIVEL ||
       !mountedRef.current ||
       emExecucaoRef.current ||
       !usuarioAlvo ||

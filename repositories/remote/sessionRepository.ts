@@ -1,7 +1,10 @@
+import NetInfo from '@react-native-community/netinfo';
 import { isAuthRetryableFetchError, type AuthError } from '@supabase/supabase-js';
+import { normalizeConnectivityState } from '@/contexts/ConnectivityContext';
 import { desativarTokenPushAtual } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 import type { AuthOutcome, ResultadoDeConta, SessionRepository, SignUpOutcome } from '@/repositories/types';
+import { userLocationRepository } from './userLocationRepository';
 
 export const sessionRepository: SessionRepository = {
   async signIn(email: string, senha: string): Promise<AuthOutcome> {
@@ -32,7 +35,7 @@ export const sessionRepository: SessionRepository = {
   },
 
   async signOut(): Promise<void> {
-    await desativarTokenPushAtual().catch(() => undefined);
+    await limparDadosDeAlertaNoServidor();
     await supabase.auth.signOut();
   },
 
@@ -53,11 +56,37 @@ export const sessionRepository: SessionRepository = {
   },
 
   async sairNesteAparelho(): Promise<ResultadoDeConta> {
-    await desativarTokenPushAtual().catch(() => undefined);
+    await limparDadosDeAlertaNoServidor();
     const { error } = await supabase.auth.signOut({ scope: 'local' });
     return { codigo: error ? codigoDoErro(error) : null };
   },
 };
+
+const LIMITE_DA_LIMPEZA_MS = 3000;
+
+async function estaOnline(): Promise<boolean> {
+  try {
+    return normalizeConnectivityState(await NetInfo.fetch()).isOnline;
+  } catch {
+    return false;
+  }
+}
+
+async function limparDadosDeAlertaNoServidor(): Promise<void> {
+  if (!(await estaOnline())) return;
+
+  let limite: ReturnType<typeof setTimeout> | undefined;
+  const esperaMaxima = new Promise<void>((resolve) => {
+    limite = setTimeout(resolve, LIMITE_DA_LIMPEZA_MS);
+  });
+  const limpeza = Promise.all([
+    desativarTokenPushAtual().catch(() => undefined),
+    userLocationRepository.remove().catch(() => undefined),
+  ]).then(() => undefined);
+
+  await Promise.race([limpeza, esperaMaxima]);
+  clearTimeout(limite);
+}
 
 function codigoDoErro(erro: AuthError): string {
   if (isAuthRetryableFetchError(erro) || erro.status === 0) return 'rede';
