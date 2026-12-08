@@ -1,3 +1,4 @@
+
 -- Evolucao de historico_alertas_clima para controle de idempotencia,
 -- ciclo de vida de tickets/receipts da Expo Push API e prevencao de
 -- duplicidades em execucoes concorrentes.
@@ -10,7 +11,11 @@ alter table public.historico_alertas_clima
 
 alter table public.historico_alertas_clima
   add constraint historico_alertas_clima_status_check
-  check (status = any (array['pendente', 'aceito', 'entregue', 'falhou']));
+  check (
+    status = any (
+      array['pendente', 'aceito', 'entregue', 'falhou']
+    )
+  );
 
 create unique index idx_historico_alertas_clima_pendente_unico
   on public.historico_alertas_clima (user_id, tipo_alerta)
@@ -29,31 +34,55 @@ create or replace function public.reservar_alerta_clima(
 returns uuid
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_id uuid;
   v_bloqueado boolean;
 begin
-  perform pg_advisory_xact_lock(p_user_id);
+  -- Validacao dos parametros
+  if p_user_id is null or p_user_id <= 0 then
+    raise exception 'p_user_id invalido';
+  end if;
 
+  if p_tipo_alerta is null or pg_catalog.btrim(p_tipo_alerta) = '' then
+    raise exception 'p_tipo_alerta invalido';
+  end if;
+
+  if p_sensacao_termica is null then
+    raise exception 'p_sensacao_termica invalida';
+  end if;
+
+  if p_janela_horas is null or p_janela_horas <= 0 then
+    raise exception 'p_janela_horas deve ser maior que zero';
+  end if;
+
+  -- Serializa reservas do mesmo usuario
+  perform pg_catalog.pg_advisory_xact_lock(p_user_id);
+
+  -- Expira reservas pendentes abandonadas ha mais de 15 minutos
   update public.historico_alertas_clima
   set
     status = 'falhou',
     erro = 'Reserva expirada sem conclusao',
-    atualizado_em = now()
+    atualizado_em = pg_catalog.now()
   where user_id = p_user_id
     and tipo_alerta = p_tipo_alerta
     and status = 'pendente'
-    and enviado_em < now() - interval '15 minutes';
+    and enviado_em < pg_catalog.now() - interval '15 minutes';
 
+  -- Verifica se existe alerta recente ou reserva pendente
   select exists (
     select 1
     from public.historico_alertas_clima
     where user_id = p_user_id
       and tipo_alerta = p_tipo_alerta
       and (
-        (status in ('aceito', 'entregue') and enviado_em >= now() - make_interval(hours => p_janela_horas))
+        (
+          status in ('aceito', 'entregue')
+          and enviado_em >= pg_catalog.now()
+            - pg_catalog.make_interval(hours => p_janela_horas)
+        )
         or status = 'pendente'
       )
   ) into v_bloqueado;
@@ -62,6 +91,7 @@ begin
     return null;
   end if;
 
+  -- Cria nova reserva
   insert into public.historico_alertas_clima (
     user_id,
     tipo_alerta,
@@ -75,8 +105,8 @@ begin
     p_tipo_alerta,
     p_sensacao_termica,
     'pendente',
-    now(),
-    now()
+    pg_catalog.now(),
+    pg_catalog.now()
   )
   returning id into v_id;
 
@@ -84,5 +114,11 @@ begin
 end;
 $$;
 
-revoke all on function public.reservar_alerta_clima(bigint, text, numeric, integer) from public, anon, authenticated;
-grant execute on function public.reservar_alerta_clima(bigint, text, numeric, integer) to service_role;
+-- Restricao de execucao: somente service_role
+revoke all on function
+  public.reservar_alerta_clima(bigint, text, numeric, integer)
+from public, anon, authenticated;
+
+grant execute on function
+  public.reservar_alerta_clima(bigint, text, numeric, integer)
+to service_role;
