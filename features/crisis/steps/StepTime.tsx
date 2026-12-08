@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { Clock, TriangleAlert } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
@@ -58,6 +59,8 @@ function comHorario(date: Date, { hora, minuto }: Horario): Date {
 
 interface StepTimeProps {
   data: CrisisRecord;
+  startRef?: Ref<View>;
+  endRef?: Ref<View>;
   onChange: (patch: Partial<CrisisRecord>) => void;
   onNext: () => void;
 }
@@ -66,12 +69,13 @@ interface SecaoProps {
   titulo: string;
   iconColor: string;
   destaque?: boolean;
+  sectionRef?: Ref<View>;
   children: ReactNode;
 }
 
-function Secao({ titulo, iconColor, destaque = false, children }: SecaoProps) {
+function Secao({ titulo, iconColor, destaque = false, sectionRef, children }: SecaoProps) {
   return (
-    <View className={`gap-4 rounded-lg border bg-surface p-4 ${destaque ? 'border-attention' : 'border-line'}`}>
+    <View ref={sectionRef} collapsable={false} className={`gap-4 rounded-lg border bg-surface p-4 ${destaque ? 'border-attention' : 'border-line'}`}>
       <View className="flex-row items-center gap-2">
         <Clock size={20} color={iconColor} />
         <Text variant="caption" weight="semibold" tone="muted" className="flex-1 uppercase">
@@ -83,7 +87,7 @@ function Secao({ titulo, iconColor, destaque = false, children }: SecaoProps) {
   );
 }
 
-export default function StepTime({ data, onChange }: StepTimeProps) {
+export default function StepTime({ data, onChange, startRef, endRef }: StepTimeProps) {
   const { roles } = useColorPalette();
   const [startPreset, setStartPreset] = useState<TimePreset>('now');
   const [endPreset, setEndPreset] = useState<EndTimePreset>(data.endTime ? 'custom' : 'ongoing');
@@ -164,7 +168,7 @@ export default function StepTime({ data, onChange }: StepTimeProps) {
     <View className="gap-6">
       <Text variant="title">Horário da crise</Text>
 
-      <Secao titulo="Hora de início" iconColor={roles.primary}>
+      <Secao sectionRef={startRef} titulo="Hora de início" iconColor={roles.primary}>
         <View className="flex-row flex-wrap gap-2">
           {START_PRESETS.map(({ key, label }) => (
             <Chip
@@ -179,7 +183,7 @@ export default function StepTime({ data, onChange }: StepTimeProps) {
         {campos('Hora de início', 'Data de início', data.startTime, mudarInicio)}
       </Secao>
 
-      <Secao titulo="Hora de fim" iconColor={roles.attention} destaque={data.endTime === null}>
+      <Secao sectionRef={endRef} titulo="Hora de fim" iconColor={roles.attention} destaque={data.endTime === null}>
         {data.endTime ? (
           campos('Hora de fim', 'Data de fim', data.endTime, mudarFim)
         ) : (

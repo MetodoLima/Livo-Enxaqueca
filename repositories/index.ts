@@ -1,6 +1,8 @@
 import NetInfo from '@react-native-community/netinfo';
 import { normalizeConnectivityState } from '@/contexts/ConnectivityContext';
 import { bancoDoUsuario } from '@/db/owner';
+import { cancelTodayAdherenceReminder } from '@/features/reminders/adherenceScheduler';
+import { toLocalDateString } from '@/lib/format';
 import { enviarPendentes } from '@/sync';
 import { notificarDadosLocais } from '@/sync/notify';
 import type { CrisisRecord } from '@/types/crisis';
@@ -119,7 +121,7 @@ export const dailyRecordRepository: DailyRecordRepository = {
   salvarDia: async (data: string, patch: RegistroDiaPatch) => {
     validarSono(patch);
     const agora = new Date().toISOString();
-    return gravarEEnviar(
+    const outcome = await gravarEEnviar(
       () => localDailyRecord.salvarDia(data, patch, agora),
       async () =>
         remoteDailyRecord.enviarRegistroDia(
@@ -133,6 +135,13 @@ export const dailyRecordRepository: DailyRecordRepository = {
           await usuarioIdObrigatorio(),
         ),
     );
+    const temRegistroNoPatch =
+      (patch.mlAgua !== undefined && patch.mlAgua !== null) ||
+      (patch.sono !== undefined && patch.sono !== null);
+    if (temRegistroNoPatch && data === toLocalDateString(new Date())) {
+      void cancelTodayAdherenceReminder(data).catch(() => undefined);
+    }
+    return outcome;
   },
 };
 
@@ -152,10 +161,12 @@ export const momentRepository: MomentRepository = {
       relato,
       updatedAt: agora,
     };
-    return gravarEEnviar(
+    const outcome = await gravarEEnviar(
       () => localMoment.registrar(momento),
       async () => remoteMoment.enviarMomento(momento, await usuarioIdObrigatorio()),
     );
+    void cancelTodayAdherenceReminder(toLocalDateString(new Date())).catch(() => undefined);
+    return outcome;
   },
 };
 

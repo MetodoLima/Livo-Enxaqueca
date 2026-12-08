@@ -1,17 +1,40 @@
 import { useRouter } from 'expo-router';
-import { Bell, CircleAlert, CloudSun, MapPin, ThermometerSun, WifiOff } from 'lucide-react-native';
-import { ActivityIndicator, View } from 'react-native';
+import {
+  Bell,
+  CircleAlert,
+  CircleCheck,
+  CloudSun,
+  Info,
+  MapPin,
+  ThermometerSun,
+  WifiOff,
+} from 'lucide-react-native';
+import { AccessibilityInfo, ActivityIndicator, Linking, Pressable, Switch, View } from 'react-native';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
-import Chip from '@/components/ui/Chip';
+import ChoiceGroup, { type ChoiceOption } from '@/components/ui/ChoiceGroup';
 import IconBadge from '@/components/ui/IconBadge';
 import Notice from '@/components/ui/Notice';
 import Screen from '@/components/ui/Screen';
 import ScreenHeader from '@/components/ui/ScreenHeader';
 import SwitchRow from '@/components/ui/SwitchRow';
 import Text from '@/components/ui/Text';
+import TimeField from '@/components/ui/TimeField';
 import { useColorPalette } from '@/contexts/ColorThemeContext';
+import { useAdherenceReminders } from '@/features/reminders/AdherenceRemindersContext';
+import {
+  WEEKDAY_OPTIONS,
+  formatReminderTime,
+  summarizeAdherenceSchedule,
+  type ReminderFrequency,
+  type Weekday,
+} from '@/features/reminders/adherenceConfig';
 import { useWeatherAlerts } from '@/features/reminders/useWeatherAlerts';
+
+const FREQUENCY_OPTIONS: readonly ChoiceOption<ReminderFrequency>[] = [
+  { value: 'daily', label: 'Todos os dias' },
+  { value: 'specific-days', label: 'Dias específicos' },
+];
 
 export default function RemindersScreen() {
   const router = useRouter();
@@ -28,39 +51,178 @@ export default function RemindersScreen() {
     alternar,
     abrirConfiguracoes,
   } = useWeatherAlerts();
+  const {
+    settings,
+    ready,
+    nativeSupported,
+    permissionBlocked,
+    registeredToday,
+    toggleEnabled,
+    setTime,
+    setFrequency,
+    toggleWeekday,
+  } = useAdherenceReminders();
+
+  const handleToggle = async (next: boolean) => {
+    const active = await toggleEnabled(next);
+    if (next && !active) {
+      AccessibilityInfo.announceForAccessibility(
+        nativeSupported
+          ? 'Permissão de notificações necessária para ativar os lembretes'
+          : 'Recompile o aplicativo para ativar o módulo de notificações neste aparelho',
+      );
+      return;
+    }
+    AccessibilityInfo.announceForAccessibility(
+      active ? 'Lembretes de adesão ativados' : 'Lembretes de adesão desativados',
+    );
+  };
+
+  const handleTimeChange = (horario: { hora: number; minuto: number } | null) => {
+    if (!horario) return;
+    void setTime(horario.hora, horario.minuto);
+    AccessibilityInfo.announceForAccessibility(
+      `Horário do lembrete alterado para ${formatReminderTime(horario.hora, horario.minuto)}`,
+    );
+  };
+
+  const handleFrequencyChange = (nextFrequency: ReminderFrequency) => {
+    void setFrequency(nextFrequency);
+    AccessibilityInfo.announceForAccessibility(
+      nextFrequency === 'daily'
+        ? 'Frequência alterada para todos os dias'
+        : 'Frequência alterada para dias específicos da semana',
+    );
+  };
+
+  const handleWeekdayPress = (day: Weekday, fullName: string, wasChecked: boolean) => {
+    void toggleWeekday(day);
+    AccessibilityInfo.announceForAccessibility(
+      wasChecked ? `${fullName} desmarcado` : `${fullName} marcado`,
+    );
+  };
+
+  const trackColor = { false: roles.surfaceRaised, true: roles.primaryStrong };
+  const scheduleSummary = summarizeAdherenceSchedule(settings);
 
   return (
     <Screen scroll>
       <ScreenHeader
         title="Lembretes"
-        subtitle="Gerencie suas notificações de acompanhamento"
+        subtitle="Personalize seus avisos do Livo"
         onBack={() => router.back()}
       />
 
       <View className="gap-6">
-        <Card padding="md" className="gap-4">
+        <Card padding="md" className="gap-5">
           <View className="flex-row items-center gap-3">
             <IconBadge icon={Bell} tone="primary" />
             <View className="flex-1 gap-1">
               <Text variant="heading">Lembretes de adesão</Text>
               <Text variant="caption" tone="muted">
-                Acompanhamento contínuo
+                {scheduleSummary}
               </Text>
             </View>
-            <Chip label="Em breve" />
+            <Switch
+              value={settings.enabled}
+              onValueChange={handleToggle}
+              disabled={!ready}
+              trackColor={trackColor}
+              thumbColor={roles.content}
+              ios_backgroundColor={roles.surfaceRaised}
+              accessibilityLabel="Ativar lembretes de adesão"
+              accessibilityHint="Envia uma notificação suave no horário escolhido quando você ainda não tiver registrado o dia"
+            />
           </View>
 
-          <Text>
-            Notificações para incentivar o uso contínuo do Livo e ajudar você a manter seus registros em dia.
+          <Text tone="muted">
+            Um lembrete gentil para registrar como foi o seu dia. Se você já tiver feito o registro do dia no Livo, o lembrete de hoje é cancelado automaticamente.
           </Text>
 
-          <Card surface="raised" padding="sm" className="gap-2">
-            <Text variant="caption" weight="semibold" tone="muted" className="uppercase">
-              O que você poderá acompanhar
-            </Text>
-            <Text variant="caption">• Registro de episódios de enxaqueca</Text>
-            <Text variant="caption">• Registro de informações do seu cotidiano</Text>
-          </Card>
+          {!nativeSupported ? (
+            <Notice icon={Info} tone="attention">
+              O módulo nativo de notificações não está incluído nesta versão compilada do aplicativo. Gere um novo build nativo para ativar os envios no dispositivo.
+            </Notice>
+          ) : null}
+
+          {permissionBlocked ? (
+            <View className="gap-3">
+              <Notice icon={Info} tone="attention">
+                As notificações estão desativadas para o Livo neste aparelho. Ative nas configurações do sistema para receber seus lembretes.
+              </Notice>
+              <Button
+                title="Abrir configurações do aparelho"
+                variant="secondary"
+                onPress={() => void Linking.openSettings()}
+              />
+            </View>
+          ) : null}
+
+          {settings.enabled && registeredToday ? (
+            <Notice icon={CircleCheck} tone="primary">
+              Você já registrou o seu dia hoje, então não enviaremos o lembrete de hoje.
+            </Notice>
+          ) : null}
+
+          <View className="gap-4">
+            <TimeField
+              label="Horário do lembrete"
+              title="Horário do lembrete"
+              value={{ hora: settings.hour, minuto: settings.minute }}
+              initial={{ hora: 20, minuto: 0 }}
+              clearable={false}
+              onChange={handleTimeChange}
+            />
+
+            <ChoiceGroup
+              label="Frequência"
+              options={FREQUENCY_OPTIONS}
+              value={settings.frequency}
+              onChange={handleFrequencyChange}
+            />
+
+            {settings.frequency === 'specific-days' ? (
+              <View className="gap-3">
+                <Text weight="semibold">Dias da semana</Text>
+                <View
+                  accessibilityLabel="Dias da semana para o lembrete"
+                  className="flex-row flex-wrap gap-2"
+                >
+                  {WEEKDAY_OPTIONS.map((day) => {
+                    const checked = settings.weekdays.includes(day.value);
+                    return (
+                      <Pressable
+                        key={day.value}
+                        accessibilityRole="checkbox"
+                        accessibilityLabel={day.full}
+                        accessibilityState={{ checked }}
+                        onPress={() => handleWeekdayPress(day.value, day.full, checked)}
+                        className={`min-h-12 min-w-12 items-center justify-center rounded-md border px-3 py-2 active:opacity-80 ${
+                          checked
+                            ? 'border-primary bg-primary-subtle'
+                            : 'border-line-strong bg-surface-raised'
+                        }`}
+                      >
+                        <Text
+                          variant="caption"
+                          weight="semibold"
+                          tone={checked ? 'content' : 'muted'}
+                        >
+                          {day.short}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                {settings.weekdays.length === 0 ? (
+                  <Notice icon={Info} tone="attention">
+                    Escolha pelo menos um dia da semana para receber os lembretes.
+                  </Notice>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
         </Card>
 
         <Card padding="md" className="gap-4">

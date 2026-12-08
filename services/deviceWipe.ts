@@ -3,6 +3,8 @@ import { CHAVE_DO_RASCUNHO_DE_CRISE, chaveDaCriseEmAndamento } from '@/contexts/
 import { apagarBancoLocal, liberarBancoLocal } from '@/db';
 import { esquecerDonoConfirmado } from '@/db/owner';
 import { clearLastUnlockedAt, clearPinAttempts, removeAppLockConfig } from '@/features/app-lock/appLockStore';
+import { clearAllAdherenceReminders } from '@/features/reminders/adherenceScheduler';
+import { removeAdherenceSettings } from '@/features/reminders/adherenceStorage';
 import { removeLastValidatedAt } from '@/lib/offlineTolerance';
 import { sessionRepository } from '@/repositories';
 import { aguardarSincronizacao } from '@/sync';
@@ -28,6 +30,8 @@ export async function apagarDadosDoAparelho(userId: string): Promise<ResultadoDo
       removeAppLockConfig(userId),
       clearPinAttempts(userId),
       clearLastUnlockedAt(userId),
+      removeAdherenceSettings(userId),
+      clearAllAdherenceReminders().catch(() => undefined),
     ]);
 
     const { codigo } = await sessionRepository.sairNesteAparelho();

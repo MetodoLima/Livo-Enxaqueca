@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Bell, FileText, LogOut, Settings, Shield, Type, User } from 'lucide-react-native';
+import { Bell, CircleHelp, FileText, LogOut, Settings, Shield, Type, User } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Modal, View } from 'react-native';
 import Button from '@/components/ui/Button';
@@ -73,6 +73,7 @@ export default function ProfileScreen() {
           </View>
         </Card>
 
+        <MenuItem icon={CircleHelp} label="Ajuda" onPress={() => router.push('/help')} />
         <MenuItem icon={Shield} label="Dados de saúde" description="Perfil médico e alergias" comingSoon />
         <MenuItem
           icon={Type}

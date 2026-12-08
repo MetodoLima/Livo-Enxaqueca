@@ -10,10 +10,13 @@ import 'react-native-reanimated';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { AppLockGate } from '@/features/app-lock/AppLockGate';
+import type { TutorialPage } from '@/features/help/helpContent';
+import TutorialProvider from '@/features/help/TutorialProvider';
 import { AppLockProvider } from '@/features/app-lock/AppLockContext';
 import { CrisisProvider } from '@/contexts/CrisisContext';
 import { SyncProvider } from '@/contexts/SyncContext';
 import { ConnectivityProvider } from '@/contexts/ConnectivityContext';
+import { AdherenceRemindersProvider } from '@/features/reminders/AdherenceRemindersContext';
 import { useConnectivity } from '@/hooks/useConnectivity';
 import { useLocationSync } from '@/hooks/useLocationSync';
 import { usePushTokenSync } from '@/hooks/usePushTokenSync';
@@ -178,21 +181,45 @@ function RootLayoutNav() {
     navigationState?.key,
   ]);
 
+  let tutorialPage: TutorialPage | undefined;
+  if (navigationState?.key && String(segments[0]) === '(tabs)') {
+    const tab = String(segments[1] ?? 'index');
+    if (tab === 'index') tutorialPage = 'home';
+    if (tab === 'crisis') tutorialPage = 'active';
+    if (tab === 'calendar') tutorialPage = 'history';
+    if (tab === 'insights') tutorialPage = 'insights';
+  } else if (navigationState?.key && String(segments[0]) === 'record-crisis') {
+    tutorialPage = 'record';
+  }
   return (
     <ThemeProvider value={livoTheme}>
-      <Stack>
-        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="(setup)" options={{ headerShown: false }} />
-        <Stack.Screen name="emergency" options={{ presentation: 'modal', headerShown: false }} />
-        <Stack.Screen name="record-crisis" options={{ presentation: 'modal', headerShown: false }} />
-        <Stack.Screen name="crisis/[id]" options={{ headerShown: false }} />
-        <Stack.Screen name="appearance" options={{ headerShown: false }} />
-        <Stack.Screen name="reminders" options={{ headerShown: false }} />
-        <Stack.Screen name="settings/index" options={{ headerShown: false }} />
-        <Stack.Screen name="settings/password" options={{ headerShown: false }} />
-        <Stack.Screen name="settings/privacy" options={{ headerShown: false }} />
-      </Stack>
+      <TutorialProvider
+        userId={localSession?.user.id}
+        authenticated={!!localSession && connectivityStatus !== 'unknown' &&
+          (connectivityStatus !== 'offline' || offlineSessionStatus === 'within_tolerance')}
+        setupCompleted={isSetupCompleted}
+        inSetup={String(segments[0]) === '(setup)'}
+        name={typeof localSession?.user.user_metadata?.name === 'string' ? localSession.user.user_metadata.name : undefined}
+        homeReady={tutorialPage === 'home'}
+        page={tutorialPage}
+        inHelp={String(segments[0]) === 'help'}
+      >
+        <Stack>
+          <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="(setup)" options={{ headerShown: false }} />
+          <Stack.Screen name="emergency" options={{ presentation: 'modal', headerShown: false }} />
+          <Stack.Screen name="record-crisis" options={{ presentation: 'modal', headerShown: false }} />
+          <Stack.Screen name="crisis/[id]" options={{ headerShown: false }} />
+          <Stack.Screen name="help" options={{ headerShown: false }} />
+          <Stack.Screen name="help-category/[id]" options={{ headerShown: false }} />
+          <Stack.Screen name="appearance" options={{ headerShown: false }} />
+          <Stack.Screen name="reminders" options={{ headerShown: false }} />
+          <Stack.Screen name="settings/index" options={{ headerShown: false }} />
+          <Stack.Screen name="settings/password" options={{ headerShown: false }} />
+          <Stack.Screen name="settings/privacy" options={{ headerShown: false }} />
+        </Stack>
+      </TutorialProvider>
     </ThemeProvider>
   );
 }
@@ -204,7 +231,9 @@ function ProtectedAppProviders() {
   return (
     <SyncProvider>
       <CrisisProvider>
-        <RootLayoutNav />
+        <AdherenceRemindersProvider>
+          <RootLayoutNav />
+        </AdherenceRemindersProvider>
       </CrisisProvider>
     </SyncProvider>
   );
