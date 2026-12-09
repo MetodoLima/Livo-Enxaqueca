@@ -1,4 +1,4 @@
-import { requireOptionalNativeModule } from 'expo-modules-core';
+import { requireOptionalNativeModule } from 'expo';
 import type * as NotificationsTypes from 'expo-notifications';
 import { Platform } from 'react-native';
 import {
@@ -222,6 +222,20 @@ const reconciler = createAdherenceReconciler({
     const notifications = getNotificationsModule();
     if (!notifications) return;
     await notifications.cancelScheduledNotificationAsync(identifier);
+  },
+  listPresented: async () => {
+    const notifications = getNotificationsModule();
+    if (!notifications) return [];
+    const presented = await notifications.getPresentedNotificationsAsync();
+    return presented.map((notification) => ({
+      identifier: notification.request.identifier,
+      data: (notification.request.content.data as Record<string, unknown> | undefined) ?? null,
+    }));
+  },
+  dismissPresented: async (identifier) => {
+    const notifications = getNotificationsModule();
+    if (!notifications) return;
+    await notifications.dismissNotificationAsync(identifier);
   },
   scheduleNotification: async (item) => {
     const notifications = getNotificationsModule();

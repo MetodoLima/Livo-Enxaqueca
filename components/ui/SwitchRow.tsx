@@ -9,10 +9,19 @@ export interface SwitchRowProps {
   value: boolean;
   onValueChange: (value: boolean) => void;
   disabled?: boolean;
+  disabledHint?: string;
   className?: string;
 }
 
-export default function SwitchRow({ label, description, value, onValueChange, disabled, className = '' }: SwitchRowProps) {
+export default function SwitchRow({
+  label,
+  description,
+  value,
+  onValueChange,
+  disabled,
+  disabledHint,
+  className = '',
+}: SwitchRowProps) {
   const { roles } = useColorPalette();
   const trackColor = { false: roles.surfaceRaised, true: roles.primaryStrong };
 
@@ -35,7 +44,7 @@ export default function SwitchRow({ label, description, value, onValueChange, di
           thumbColor={roles.content}
           ios_backgroundColor={roles.surfaceRaised}
           accessibilityLabel={label}
-          accessibilityHint={description}
+          accessibilityHint={disabled && disabledHint ? disabledHint : description}
         />
       </View>
     </Card>

@@ -1,13 +1,24 @@
 import { useRouter } from 'expo-router';
-import { Bell, CircleCheck, CloudSun, Info, MapPin, ThermometerSun } from 'lucide-react-native';
-import { AccessibilityInfo, Linking, Pressable, Switch, View } from 'react-native';
+import {
+  Bell,
+  CircleAlert,
+  CircleCheck,
+  CloudSun,
+  Info,
+  MapPin,
+  ThermometerSun,
+  WifiOff,
+} from 'lucide-react-native';
+import { AccessibilityInfo, ActivityIndicator, Linking, Switch, View } from 'react-native';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import ChoiceGroup, { type ChoiceOption } from '@/components/ui/ChoiceGroup';
+import Chip from '@/components/ui/Chip';
 import IconBadge from '@/components/ui/IconBadge';
 import Notice from '@/components/ui/Notice';
 import Screen from '@/components/ui/Screen';
 import ScreenHeader from '@/components/ui/ScreenHeader';
+import SwitchRow from '@/components/ui/SwitchRow';
 import Text from '@/components/ui/Text';
 import TimeField from '@/components/ui/TimeField';
 import { useColorPalette } from '@/contexts/ColorThemeContext';
@@ -19,6 +30,10 @@ import {
   type ReminderFrequency,
   type Weekday,
 } from '@/features/reminders/adherenceConfig';
+import { useWeatherAlerts } from '@/features/reminders/useWeatherAlerts';
+import { ALERTAS_CLIMA_DISPONIVEL } from '@/lib/notifications';
+
+const SEM_SUPORTE = 'Os lembretes ainda não funcionam nesta versão do app';
 
 const FREQUENCY_OPTIONS: readonly ChoiceOption<ReminderFrequency>[] = [
   { value: 'daily', label: 'Todos os dias' },
@@ -28,6 +43,18 @@ const FREQUENCY_OPTIONS: readonly ChoiceOption<ReminderFrequency>[] = [
 export default function RemindersScreen() {
   const router = useRouter();
   const { roles } = useColorPalette();
+  const {
+    climaAtivo,
+    carregando,
+    atualizando,
+    isOnline,
+    erroCarga,
+    aviso,
+    precisaConfiguracoes,
+    recarregar,
+    alternar,
+    abrirConfiguracoes,
+  } = useWeatherAlerts();
   const {
     settings,
     ready,
@@ -46,7 +73,7 @@ export default function RemindersScreen() {
       AccessibilityInfo.announceForAccessibility(
         nativeSupported
           ? 'Permissão de notificações necessária para ativar os lembretes'
-          : 'Recompile o aplicativo para ativar o módulo de notificações neste aparelho',
+          : SEM_SUPORTE,
       );
       return;
     }
@@ -103,12 +130,18 @@ export default function RemindersScreen() {
             <Switch
               value={settings.enabled}
               onValueChange={handleToggle}
-              disabled={!ready}
+              disabled={!ready || !nativeSupported}
               trackColor={trackColor}
               thumbColor={roles.content}
               ios_backgroundColor={roles.surfaceRaised}
               accessibilityLabel="Ativar lembretes de adesão"
-              accessibilityHint="Envia uma notificação suave no horário escolhido quando você ainda não tiver registrado o dia"
+              accessibilityHint={
+                !nativeSupported
+                  ? SEM_SUPORTE
+                  : !ready
+                    ? 'Aguarde, carregando seus lembretes'
+                    : 'Envia uma notificação suave no horário escolhido quando você ainda não tiver registrado o dia'
+              }
             />
           </View>
 
@@ -118,7 +151,7 @@ export default function RemindersScreen() {
 
           {!nativeSupported ? (
             <Notice icon={Info} tone="attention">
-              O módulo nativo de notificações não está incluído nesta versão compilada do aplicativo. Gere um novo build nativo para ativar os envios no dispositivo.
+              {`${SEM_SUPORTE}.`}
             </Notice>
           ) : null}
 
@@ -162,32 +195,21 @@ export default function RemindersScreen() {
               <View className="gap-3">
                 <Text weight="semibold">Dias da semana</Text>
                 <View
+                  role="group"
                   accessibilityLabel="Dias da semana para o lembrete"
                   className="flex-row flex-wrap gap-2"
                 >
                   {WEEKDAY_OPTIONS.map((day) => {
                     const checked = settings.weekdays.includes(day.value);
                     return (
-                      <Pressable
+                      <Chip
                         key={day.value}
-                        accessibilityRole="checkbox"
+                        label={day.short}
                         accessibilityLabel={day.full}
-                        accessibilityState={{ checked }}
+                        tone="primary"
+                        selected={checked}
                         onPress={() => handleWeekdayPress(day.value, day.full, checked)}
-                        className={`min-h-12 min-w-12 items-center justify-center rounded-md border px-3 py-2 active:opacity-80 ${
-                          checked
-                            ? 'border-primary bg-primary-subtle'
-                            : 'border-line-strong bg-surface-raised'
-                        }`}
-                      >
-                        <Text
-                          variant="caption"
-                          weight="semibold"
-                          tone={checked ? 'content' : 'muted'}
-                        >
-                          {day.short}
-                        </Text>
-                      </Pressable>
+                      />
                     );
                   })}
                 </View>
@@ -202,32 +224,105 @@ export default function RemindersScreen() {
           </View>
         </Card>
 
-        <Card padding="md" className="gap-4">
-          <View className="flex-row items-center gap-3">
-            <IconBadge icon={CloudSun} tone="attention" />
-            <View className="flex-1 gap-1">
-              <Text variant="heading">Alertas relacionados ao clima</Text>
-              <Text variant="caption" tone="muted">
-                Condições climáticas da sua região
+        {ALERTAS_CLIMA_DISPONIVEL ? (
+          <Card padding="md" className="gap-4">
+            <View className="flex-row items-center gap-3">
+              <IconBadge icon={CloudSun} tone="attention" />
+              <View className="flex-1 gap-1">
+                <Text variant="heading">Alertas relacionados ao clima</Text>
+                <Text variant="caption" tone="muted">
+                  Condições climáticas da sua região
+                </Text>
+              </View>
+            </View>
+
+            <Text>
+              Avisos sobre mudanças e extremos climáticos que podem ser relevantes para o acompanhamento da enxaqueca.
+            </Text>
+
+            <Notice icon={ThermometerSun} tone="attention">
+              Exemplo: Alerta de calor! A sensação térmica prevista é de 40 °C. Fique atento às condições climáticas e mantenha-se hidratado.
+            </Notice>
+
+            <View className="flex-row items-center gap-2">
+              <MapPin size={16} color={roles.contentMuted} />
+              <Text variant="caption" tone="muted" className="flex-1">
+                Os alertas usam sua localização aproximada da última vez que você abriu o Livo. Se o app ficar mais de um dia sem ser aberto, os alertas param até você abrir de novo.
               </Text>
             </View>
-          </View>
 
-          <Text>
-            Avisos sobre mudanças e extremos climáticos que podem ser relevantes para o acompanhamento da enxaqueca.
-          </Text>
+            {!isOnline ? (
+              <Notice icon={WifiOff} tone="attention">
+                Sem internet. Conecte-se para ativar ou desativar os alertas climáticos.
+              </Notice>
+            ) : null}
 
-          <Notice icon={ThermometerSun} tone="attention">
-            Exemplo: Alerta de calor! A sensação térmica prevista é de 40 °C. Fique atento às condições climáticas e mantenha-se hidratado.
-          </Notice>
+            {erroCarga ? (
+              <View className="gap-3">
+                <Notice icon={CircleAlert} tone="danger">
+                  {erroCarga}
+                </Notice>
+                <Button title="Tentar novamente" variant="secondary" onPress={() => void recarregar()} />
+              </View>
+            ) : carregando ? (
+              <View
+                accessible
+                accessibilityRole="progressbar"
+                accessibilityLabel="Carregando preferência de alertas climáticos"
+                className="min-h-12 flex-row items-center justify-center gap-3 py-2"
+              >
+                <ActivityIndicator size="small" color={roles.primary} />
+                <Text variant="caption" tone="muted">
+                  Carregando configuração...
+                </Text>
+              </View>
+            ) : (
+              <View className="gap-3">
+                <SwitchRow
+                  label="Alertas de calor intenso"
+                  description={atualizando ? 'Atualizando configuração...' : 'Receba avisos quando houver calor intenso na sua região'}
+                  value={climaAtivo}
+                  onValueChange={(valor) => void alternar(valor)}
+                  disabled={atualizando || !isOnline}
+                  disabledHint={
+                    !isOnline
+                      ? 'Precisa de internet. Conecte-se para ativar ou desativar os alertas'
+                      : 'Aguarde, salvando sua escolha'
+                  }
+                />
 
-          <View className="flex-row items-center gap-2">
-            <MapPin size={16} color={roles.contentMuted} />
-            <Text variant="caption" tone="muted" className="flex-1">
-              Os alertas considerarão as condições climáticas da sua localização.
-            </Text>
-          </View>
-        </Card>
+                {atualizando ? (
+                  <View
+                    accessible
+                    accessibilityRole="progressbar"
+                    accessibilityLabel="Salvando preferência de alertas climáticos"
+                    className="flex-row items-center gap-2"
+                  >
+                    <ActivityIndicator size="small" color={roles.primary} />
+                    <Text variant="caption" tone="muted">
+                      Configurando permissões e localização...
+                    </Text>
+                  </View>
+                ) : null}
+
+                {aviso ? (
+                  <View className="gap-3">
+                    <Notice icon={CircleAlert} tone="attention">
+                      {aviso}
+                    </Notice>
+                    {precisaConfiguracoes ? (
+                      <Button
+                        title="Abrir configurações do aparelho"
+                        variant="secondary"
+                        onPress={abrirConfiguracoes}
+                      />
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
+            )}
+          </Card>
+        ) : null}
       </View>
     </Screen>
   );

@@ -291,3 +291,35 @@ test('formats schedule summaries and identifies adherence notifications accurate
   assert.equal(isAdherenceNotification('other-id', { category: 'adherence' }), true);
   assert.equal(isAdherenceNotification('weather-alert:1', { category: 'weather' }), false);
 });
+
+test('clearAll on sign-out also dismisses adherence notifications already shown, and leaves other categories', async () => {
+  const scheduled = new Map([
+    ['adherence-reminder:user-1:2026-12-04', { identifier: 'adherence-reminder:user-1:2026-12-04', data: { category: 'adherence' } }],
+  ]);
+  const presented = new Map([
+    ['adherence-reminder:user-1:2026-12-03', { identifier: 'adherence-reminder:user-1:2026-12-03', data: { category: 'adherence' } }],
+    ['weather-alert:heat-wave', { identifier: 'weather-alert:heat-wave', data: { category: 'weather' } }],
+  ]);
+
+  const reconciler = createAdherenceReconciler({
+    isSupported: () => true,
+    hasPermission: async () => true,
+    ensureChannel: async () => undefined,
+    loadSettings: async () => ADHERENCE_REMINDER_DEFAULTS,
+    hasRegisteredToday: async () => false,
+    hasCrisisToday: async () => false,
+    listScheduled: async () => Array.from(scheduled.values()),
+    cancelScheduled: async (id) => {
+      scheduled.delete(id);
+    },
+    scheduleNotification: async () => undefined,
+    listPresented: async () => Array.from(presented.values()),
+    dismissPresented: async (id) => {
+      presented.delete(id);
+    },
+  });
+
+  await reconciler.clearAll();
+  assert.equal(scheduled.size, 0);
+  assert.deepEqual(Array.from(presented.keys()), ['weather-alert:heat-wave']);
+});

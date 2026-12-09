@@ -21,6 +21,8 @@ export interface AdherenceReconcilerDeps {
   listScheduled: () => Promise<ScheduledNotificationSummary[]>;
   cancelScheduled: (identifier: string) => Promise<void>;
   scheduleNotification: (item: PlannedAdherenceNotification) => Promise<void>;
+  listPresented?: () => Promise<ScheduledNotificationSummary[]>;
+  dismissPresented?: (identifier: string) => Promise<void>;
   now?: () => Date;
 }
 
@@ -102,10 +104,21 @@ export function createAdherenceReconciler(deps: AdherenceReconcilerDeps) {
       await Promise.all(matching.map((item) => deps.cancelScheduled(item.identifier)));
     });
 
+  const dismissAllAdherence = async (): Promise<void> => {
+    if (!deps.listPresented || !deps.dismissPresented) return;
+    const dismiss = deps.dismissPresented;
+    const presented = await deps.listPresented();
+    const adherenceItems = presented.filter((item) =>
+      isAdherenceNotification(item.identifier, item.data),
+    );
+    await Promise.all(adherenceItems.map((item) => dismiss(item.identifier)));
+  };
+
   const clearAll = (): Promise<void> =>
     enqueue(async () => {
       if (!deps.isSupported()) return;
       await cancelAllAdherence();
+      await dismissAllAdherence();
     });
 
   return {

@@ -31,7 +31,7 @@ types/ constants/   Modelo de domínio, catálogos, cores
 ## Onde colocar
 
 | Preciso de… | Vai em… |
-|---|---|
+| --- | --- |
 | Uma tela nova | `features/<área>/NomeScreen.tsx` e uma rota em `app/` |
 | Uma área nova do app | uma pasta nova em `features/` |
 | Um pedaço de uma tela | `features/<área>/components/` |
@@ -80,7 +80,7 @@ dia nada é herdado.
 ## Dados guardados no aparelho
 
 | O quê | Onde | Da conta ou do aparelho |
-|---|---|---|
+| --- | --- | --- |
 | Crises, fases, registros do dia, momentos e a fila de envio | `livo.db`, criptografado com SQLCipher | da conta que está usando |
 | Pendências de outra conta que entrou no aparelho | `livo.db`, tabela `pendencias_orfas` | de outra conta, em quarentena |
 | Chave do banco | SecureStore, `livo.sqlite.encryption-key` | do aparelho |
@@ -89,6 +89,9 @@ dia nada é herdado.
 | PIN, tentativas e último desbloqueio | SecureStore, `livo.app-lock*.<id>` | da conta |
 | Última validação da sessão offline | AsyncStorage, `livo.auth.lastValidatedAt.<id>` | da conta |
 | Sessão do Supabase | AsyncStorage | da conta |
+| Configuração dos lembretes de adesão | AsyncStorage, `livo.adherence-reminders.v1.<id>` | da conta |
+| Lembretes de adesão agendados e já mostrados | notificações do sistema, id `adherence-reminder:<id>:<data>` | da conta |
+| Token de push deste aparelho e a conta dona | AsyncStorage, `livo.push_token.v1` | da conta |
 | Aparência | AsyncStorage, `livo.preferencias.v1` | do aparelho |
 
 **Apagar dados deste aparelho**, em Configurações, apaga tudo da tabela, menos a Aparência,
@@ -99,12 +102,40 @@ rascunho. Se houver qualquer um, avisa e oferece sincronizar, então nada some s
 que já foi sincronizado continua no servidor. Excluir a conta, apagando também o servidor,
 está na #146.
 
+Os lembretes de adesão agendados e os que já estão na bandeja são cancelados ao apagar e
+também ao sair da conta, então uma conta nunca recebe lembrete de outra.
+
+O token de push é desativado no servidor e apagado do aparelho ao sair da conta e ao apagar
+os dados do aparelho.
+
 Quem guardar um dado novo no aparelho atualiza esta tabela e o `apagarDadosDoAparelho`, em
 `services/deviceWipe.ts`.
 
 A tela de Configurações lê a sincronização pela `useSync()`: `fila`, `ultimaSincronizacao`
 (o fim do último pull bem-sucedido) e `sincronizarAgora()`, que devolve a fila depois de
 sincronizar, ou `null` se falhar.
+
+## Dados guardados no servidor para os alertas climáticos
+
+| O quê | Tabela | Quem lê e grava | Quando sai |
+| --- | --- | --- | --- |
+| Preferência do alerta | `preferencias_notificacao` | a pessoa, só a própria linha; a Edge Function lê | continua, ligada ou desligada |
+| Localização aproximada, 2 casas decimais (cerca de 1 km), só a última | `localizacao_usuario` | a pessoa grava e apaga a própria; a Edge Function lê | ao desligar o alerta, ao sair da conta e ao apagar os dados do aparelho |
+| Token de push e plataforma | `dispositivos_push` | a pessoa, pela função `registrar_dispositivo_push`; a Edge Function lê | desativado ao sair da conta e ao apagar os dados do aparelho |
+| Alertas enviados | `historico_alertas_clima` | só a Edge Function (`service_role`) | continua |
+
+A cada 3 horas, o workflow `weather-alerts.yml` chama a Edge Function `check-weather-alerts`.
+Ela agrupa as pessoas por região (0,1°, cerca de 11 km), consulta a sensação térmica na
+Open-Meteo e envia push a quem estiver acima de 35 °C, no máximo um alerta a cada 24 horas.
+Localização com mais de 24 horas é ignorada, e o app só a atualiza quando é aberto, a cada 6
+horas. Quem não abre o app por um dia para de receber alertas, e a tela de Lembretes diz
+isso.
+
+Um token só fica ativo em uma conta: quando outra conta registra o mesmo aparelho,
+`registrar_dispositivo_push` desativa o token nas demais, então um aparelho nunca recebe
+alerta de outra conta.
+
+Quem guardar um dado novo no servidor atualiza esta tabela.
 
 ## Regras
 
@@ -160,6 +191,15 @@ sincronizar, ou `null` se falhar.
     (`ActiveCrisisScreen`) e a análise qualitativa dos Insights. Quando o servidor voltar,
     basta trocar o valor.
 
+11. **Os alertas climáticos ficam atrás de `ALERTAS_CLIMA_DISPONIVEL`.** A constante mora
+    em `lib/notifications.ts` e vale `true` desde que o Firebase, a chave do FCM V1 no EAS,
+    a Edge Function `check-weather-alerts`, os segredos do workflow e a migração
+    20261208120000 foram configurados. Se algum desses deixar de funcionar, trocar para
+    `false` esconde o cartão do clima na tela de Lembretes, e o app para de atualizar a
+    localização e de registrar o token de push, sem apagar o código. Mesmo com `false`, ao
+    sair da conta o app desativa um token que já esteja guardado e apaga a localização no
+    servidor.
+
 ## Design system
 
 O Livo é usado por quem está em crise de enxaqueca: fotofobia, náusea, dificuldade de
@@ -174,7 +214,7 @@ Ficam em `constants/colors.json` e `tailwind.config.js`; a tipografia fica em
 `moodColor` de `constants/Colors.ts`.
 
 | Grupo | Tokens |
-|---|---|
+| --- | --- |
 | Fundo | `canvas` (tela), `surface` (cartão), `surface-raised` (algo sobre o cartão: campo, botão de ícone) |
 | Borda | `line` (divisória, borda de cartão), `line-strong` (borda de controle: campo, chip selecionável) |
 | Texto | `content` (principal), `content-muted` (secundário, legenda, placeholder) |
@@ -255,9 +295,11 @@ Alguns comportamentos que não aparecem no nome:
   largura da fileira (DS15). Tem `accessibilityRole="radiogroup"`, e cada opção é `radio`
   com `checked`. Aceita `renderSample`, uma amostra acima do rótulo, como o "A" de cada
   tamanho na tela de Aparência. O texto quebra linha e a opção cresce, sem cortar.
+- `Chip` selecionável aceita `accessibilityLabel`, para o nome falado ser mais completo que o
+  rótulo curto, como "Segunda-feira" no chip "Seg" dos lembretes.
 - `SwitchRow` é o interruptor em cartão: título, descrição e o `Switch` nas cores dos
   tokens. O título vira o nome falado e a descrição vira a dica. A Segurança e a Aparência
-  usam.
+  usam. Aceita `disabledHint`, a dica falada quando está desabilitado (DS16).
 - `MenuItem` é o item de menu em cartão: `IconBadge` neutro, título, descrição e, à direita,
   o chevron (com `onPress`), o chip "Em breve" (`comingSoon`) ou um controle próprio
   (`action`, como o botão de sincronizar). Com `comingSoon` ou `disabled`, o item é
@@ -287,6 +329,7 @@ muda de fato, então os textos e cores só são redesenhados nessa hora.
 ### Intensidade de cores
 
 A pessoa pode escolher entre três intensidades visuais de interface:
+
 - **Normal:** cores originais do app, sem alterações.
 - **Suaves:** reduz a saturação das cores em 50%, preservando a luminância relativa e o contraste, para pessoas com fotofobia ou sensibilidade visual.
 - **Sem cor:** converte a paleta para escala de cinza baseada na luminância relativa (Rec. 709), eliminando a percepção de cores sem perder hierarquia e legibilidade.
@@ -303,7 +346,7 @@ do provedor gera as variáveis do NativeWind, inclusive no Dialog, e o React Nav
 cores resolvidas. Os proxies em `constants/Colors.ts` conservam o acesso legado.
 
 | Ajuste | Padrão | Médio ou Grande | Amplo ou Maior |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Tamanho | 1 | 1,15 | 1,3 |
 | Espaço entre linhas (sobre a altura de linha do token) | 1 | 1,15 | 1,3 |
 | Espaço entre letras | 0 | 0,05 em | 0,12 em |
@@ -408,6 +451,7 @@ DS10. **Raio só `rounded-sm`, `rounded-md`, `rounded-lg`, `rounded-full` ou
 `rounded-none`.** Proibido `rounded-xl`, `rounded-2xl`, `rounded-3xl` e `rounded-[…]`.
 
 DS11. **Movimento que informa é permitido; movimento que decora, não.**
+
 - **Informa:** a transição simples entre telas, que mostra que a tela mudou. Ajuda quem
   tem dificuldade de concentração.
 - **Decora, e é proibido:** entradas escalonadas (`FadeInUp.delay(…)` em sequência), pulsos
@@ -423,6 +467,7 @@ DS12. **Toda tela que carrega dado trata os três estados** com `LoadingState`,
 `err.message`, código ou texto técnico.
 
 DS13. **Mesma aparência no Android e no iOS.**
+
 - Proibido `Platform.OS` para decidir estilo.
 - Proibido `BlurView`: no Android ele vira só um fundo translúcido.
 - **Sombra colorida é proibida.** No iOS ela vira um brilho da cor, e no Android a
@@ -454,7 +499,7 @@ sistema, permanece como trabalho futuro.
 ## Rotas e telas
 
 | Rota | Tela |
-|---|---|
+| --- | --- |
 | `/(auth)/login` | `features/auth/LoginScreen` |
 | `/(auth)/register` | `features/auth/RegisterScreen` |
 | `/(setup)/step1` a `step9` | `features/onboarding/*Step` (fenotipagem, premonitória, aura, sono, jejum, comorbidades, medicamentos, abortivos, impacto) |
@@ -471,6 +516,7 @@ sistema, permanece como trabalho futuro.
 | `/settings` | `features/settings/SettingsScreen` |
 | `/settings/password` | `features/settings/ChangePasswordScreen` |
 | `/settings/privacy` | `features/settings/PrivacyPolicyScreen`. O item só aparece quando todas as seções de `constants/privacyPolicy.ts` têm texto, que o time escreve |
+| `/reminders` | `features/reminders/RemindersScreen` |
 
 "Fale com a equipe" fica com "Em breve" enquanto `EMAIL_DA_EQUIPE`, em `constants/contact.ts`, for `null`.
 

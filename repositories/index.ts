@@ -170,8 +170,11 @@ export const momentRepository: MomentRepository = {
   },
 };
 
+export { notificationPreferencesRepository } from './remote/notificationPreferencesRepository';
+export { pushDeviceRepository } from './remote/pushDeviceRepository';
 export { sessionRepository } from './remote/sessionRepository';
 export { setupRepository } from './remote/setupRepository';
+export { userLocationRepository } from './remote/userLocationRepository';
 export { userRepository } from './remote/userRepository';
 
 export type {
@@ -180,13 +183,21 @@ export type {
   CrisisFilter,
   CrisisRepository,
   DailyRecordRepository,
+  DispositivoPush,
   HumorId,
+  LocalizacaoUsuario,
   MomentRepository,
   Momento,
+  NotificationPreferencesRepository,
   NovoMomento,
   Phase,
+  PlataformaDispositivo,
+  PreferenciasNotificacao,
+  PushDeviceRepository,
+  RegistrarDispositivoInput,
   RegistroDia,
   RegistroDiaPatch,
+  SalvarLocalizacaoInput,
   SessionRepository,
   SetupAnswer,
   SetupBaseline,
@@ -196,5 +207,6 @@ export type {
   SetupRepository,
   SignUpOutcome,
   SonoDoDia,
+  UserLocationRepository,
   UserRepository,
 } from './types';
