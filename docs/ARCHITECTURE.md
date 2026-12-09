@@ -31,7 +31,7 @@ types/ constants/   Modelo de domínio, catálogos, cores
 ## Onde colocar
 
 | Preciso de… | Vai em… |
-|---|---|
+| --- | --- |
 | Uma tela nova | `features/<área>/NomeScreen.tsx` e uma rota em `app/` |
 | Uma área nova do app | uma pasta nova em `features/` |
 | Um pedaço de uma tela | `features/<área>/components/` |
@@ -80,7 +80,7 @@ dia nada é herdado.
 ## Dados guardados no aparelho
 
 | O quê | Onde | Da conta ou do aparelho |
-|---|---|---|
+| --- | --- | --- |
 | Crises, fases, registros do dia, momentos e a fila de envio | `livo.db`, criptografado com SQLCipher | da conta que está usando |
 | Pendências de outra conta que entrou no aparelho | `livo.db`, tabela `pendencias_orfas` | de outra conta, em quarentena |
 | Chave do banco | SecureStore, `livo.sqlite.encryption-key` | do aparelho |
@@ -118,7 +118,7 @@ sincronizar, ou `null` se falhar.
 ## Dados guardados no servidor para os alertas climáticos
 
 | O quê | Tabela | Quem lê e grava | Quando sai |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Preferência do alerta | `preferencias_notificacao` | a pessoa, só a própria linha; a Edge Function lê | continua, ligada ou desligada |
 | Localização aproximada, 2 casas decimais (cerca de 1 km), só a última | `localizacao_usuario` | a pessoa grava e apaga a própria; a Edge Function lê | ao desligar o alerta, ao sair da conta e ao apagar os dados do aparelho |
 | Token de push e plataforma | `dispositivos_push` | a pessoa, pela função `registrar_dispositivo_push`; a Edge Function lê | desativado ao sair da conta e ao apagar os dados do aparelho |
@@ -192,13 +192,13 @@ Quem guardar um dado novo no servidor atualiza esta tabela.
     basta trocar o valor.
 
 11. **Os alertas climáticos ficam atrás de `ALERTAS_CLIMA_DISPONIVEL`.** A constante mora
-    em `lib/notifications.ts` e hoje vale `false`, porque o push no Android depende do
-    Firebase e o envio depende da Edge Function `check-weather-alerts`, do workflow e dos
-    segredos, que ainda não estão todos configurados. Enquanto for `false`, a tela de
-    Lembretes esconde o cartão do clima, e o app não atualiza a localização nem registra o
-    token de push, sem apagar o código. Ao sair da conta, o app ainda desativa um token que
-    já esteja guardado e apaga a localização no servidor. Quando tudo estiver configurado e
-    a migração 20261208120000 estiver aplicada, basta trocar o valor.
+    em `lib/notifications.ts` e vale `true` desde que o Firebase, a chave do FCM V1 no EAS,
+    a Edge Function `check-weather-alerts`, os segredos do workflow e a migração
+    20261208120000 foram configurados. Se algum desses deixar de funcionar, trocar para
+    `false` esconde o cartão do clima na tela de Lembretes, e o app para de atualizar a
+    localização e de registrar o token de push, sem apagar o código. Mesmo com `false`, ao
+    sair da conta o app desativa um token que já esteja guardado e apaga a localização no
+    servidor.
 
 ## Design system
 
@@ -214,7 +214,7 @@ Ficam em `constants/colors.json` e `tailwind.config.js`; a tipografia fica em
 `moodColor` de `constants/Colors.ts`.
 
 | Grupo | Tokens |
-|---|---|
+| --- | --- |
 | Fundo | `canvas` (tela), `surface` (cartão), `surface-raised` (algo sobre o cartão: campo, botão de ícone) |
 | Borda | `line` (divisória, borda de cartão), `line-strong` (borda de controle: campo, chip selecionável) |
 | Texto | `content` (principal), `content-muted` (secundário, legenda, placeholder) |
@@ -329,6 +329,7 @@ muda de fato, então os textos e cores só são redesenhados nessa hora.
 ### Intensidade de cores
 
 A pessoa pode escolher entre três intensidades visuais de interface:
+
 - **Normal:** cores originais do app, sem alterações.
 - **Suaves:** reduz a saturação das cores em 50%, preservando a luminância relativa e o contraste, para pessoas com fotofobia ou sensibilidade visual.
 - **Sem cor:** converte a paleta para escala de cinza baseada na luminância relativa (Rec. 709), eliminando a percepção de cores sem perder hierarquia e legibilidade.
@@ -345,7 +346,7 @@ do provedor gera as variáveis do NativeWind, inclusive no Dialog, e o React Nav
 cores resolvidas. Os proxies em `constants/Colors.ts` conservam o acesso legado.
 
 | Ajuste | Padrão | Médio ou Grande | Amplo ou Maior |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Tamanho | 1 | 1,15 | 1,3 |
 | Espaço entre linhas (sobre a altura de linha do token) | 1 | 1,15 | 1,3 |
 | Espaço entre letras | 0 | 0,05 em | 0,12 em |
@@ -450,6 +451,7 @@ DS10. **Raio só `rounded-sm`, `rounded-md`, `rounded-lg`, `rounded-full` ou
 `rounded-none`.** Proibido `rounded-xl`, `rounded-2xl`, `rounded-3xl` e `rounded-[…]`.
 
 DS11. **Movimento que informa é permitido; movimento que decora, não.**
+
 - **Informa:** a transição simples entre telas, que mostra que a tela mudou. Ajuda quem
   tem dificuldade de concentração.
 - **Decora, e é proibido:** entradas escalonadas (`FadeInUp.delay(…)` em sequência), pulsos
@@ -465,6 +467,7 @@ DS12. **Toda tela que carrega dado trata os três estados** com `LoadingState`,
 `err.message`, código ou texto técnico.
 
 DS13. **Mesma aparência no Android e no iOS.**
+
 - Proibido `Platform.OS` para decidir estilo.
 - Proibido `BlurView`: no Android ele vira só um fundo translúcido.
 - **Sombra colorida é proibida.** No iOS ela vira um brilho da cor, e no Android a
@@ -496,7 +499,7 @@ sistema, permanece como trabalho futuro.
 ## Rotas e telas
 
 | Rota | Tela |
-|---|---|
+| --- | --- |
 | `/(auth)/login` | `features/auth/LoginScreen` |
 | `/(auth)/register` | `features/auth/RegisterScreen` |
 | `/(setup)/step1` a `step9` | `features/onboarding/*Step` (fenotipagem, premonitória, aura, sono, jejum, comorbidades, medicamentos, abortivos, impacto) |
