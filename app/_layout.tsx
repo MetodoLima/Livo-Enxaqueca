@@ -1,28 +1,31 @@
-import "../global.css";
-import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { AppState, AppStateStatus } from 'react-native';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
-import 'react-native-reanimated';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
+import { ConnectivityProvider } from '@/contexts/ConnectivityContext';
+import { CrisisProvider } from '@/contexts/CrisisContext';
+import { SyncProvider } from '@/contexts/SyncContext';
+import { AppLockProvider } from '@/features/app-lock/AppLockContext';
 import { AppLockGate } from '@/features/app-lock/AppLockGate';
 import type { TutorialPage } from '@/features/help/helpContent';
 import TutorialProvider from '@/features/help/TutorialProvider';
-import { AppLockProvider } from '@/features/app-lock/AppLockContext';
-import { CrisisProvider } from '@/contexts/CrisisContext';
-import { SyncProvider } from '@/contexts/SyncContext';
-import { ConnectivityProvider } from '@/contexts/ConnectivityContext';
 import { AdherenceRemindersProvider } from '@/features/reminders/AdherenceRemindersContext';
 import { useConnectivity } from '@/hooks/useConnectivity';
 import { useLocationSync } from '@/hooks/useLocationSync';
 import { usePushTokenSync } from '@/hooks/usePushTokenSync';
 import { supabase } from '@/lib/supabase';
-import { useRouter, useSegments, useRootNavigationState } from 'expo-router';
+import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
+import { useFonts } from 'expo-font';
+import { Stack, useRootNavigationState, useRouter, useSegments } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { AppState, AppStateStatus } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import 'react-native-reanimated';
+import "../global.css";
 
+import { resolverPaleta } from '@/constants/Colors';
+import { ARQUIVOS_DE_FONTE } from '@/constants/typography';
+import { ColorThemeProvider, useColorPalette } from '@/contexts/ColorThemeContext';
+import { PreferencesProvider, usePreferences } from '@/contexts/PreferencesContext';
 import {
   Epilogue_300Light,
   Epilogue_400Regular,
@@ -30,13 +33,9 @@ import {
   Epilogue_600SemiBold,
   Epilogue_700Bold,
 } from '@expo-google-fonts/epilogue';
-import { ARQUIVOS_DE_FONTE } from '@/constants/typography';
-import { resolverPaleta } from '@/constants/Colors';
-import { ColorThemeProvider, useColorPalette } from '@/contexts/ColorThemeContext';
-import { PreferencesProvider, usePreferences } from '@/contexts/PreferencesContext';
 
 export {
-  ErrorBoundary,
+  ErrorBoundary
 } from 'expo-router';
 
 export const unstable_settings = {
@@ -183,7 +182,7 @@ function RootLayoutNav() {
 
   let tutorialPage: TutorialPage | undefined;
   if (navigationState?.key && String(segments[0]) === '(tabs)') {
-    const tab = String(segments[1] ?? 'index');
+    const tab = String((segments as string[])[1] ?? 'index');
     if (tab === 'index') tutorialPage = 'home';
     if (tab === 'crisis') tutorialPage = 'active';
     if (tab === 'calendar') tutorialPage = 'history';
